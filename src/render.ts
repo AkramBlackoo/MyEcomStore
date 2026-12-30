@@ -317,46 +317,37 @@ export function adminLayout(
 	const lang =
 		settings.admin_language === "ar" ? "ar" : settings.admin_language === "fr" ? "fr" : "en";
 	const dir = lang === "ar" ? "rtl" : "ltr";
-	const labels = {
-		overview: tr(settings, "Overview"),
-		products: tr(settings, "Products"),
-		pages: tr(settings, "Pages"),
-		orders: tr(settings, "Orders"),
-		settings: tr(settings, "Settings"),
-		viewStore: tr(settings, "View store ↗"),
-		logout: tr(settings, "Log out"),
-		private: tr(settings, "Private dashboard"),
-		language: tr(settings, "Language"),
-	};
+	const t = (en: string, fr: string, ar: string) => (lang === "ar" ? ar : lang === "fr" ? fr : en);
 	const nav = [
-		["/admin", labels.overview, "overview"],
-		["/admin/products", labels.products, "products"],
-		["/admin/pages", labels.pages, "pages"],
-		["/admin/orders", labels.orders, "orders"],
-		["/admin/settings", labels.settings, "settings"],
+		["/admin", t("Overview", "Aperçu", "نظرة عامة"), "overview"],
+		["/admin/products", t("Products", "Produits", "المنتجات"), "products"],
+		["/admin/pages", t("Pages", "Pages", "الصفحات"), "pages"],
+		["/admin/orders", t("Orders", "Commandes", "الطلبات"), "orders"],
+		["/admin/settings", t("Settings", "Paramètres", "الإعدادات"), "settings"],
 	];
-	return `<!doctype html><html lang="${esc(lang)}" dir="${dir}" translate="no"><head>
+	const options = [
+		["en", "English"],
+		["fr", "Français"],
+		["ar", "العربية"],
+	]
+		.map(([v, name]) => `<option value="${v}" ${lang === v ? "selected" : ""}>${name}</option>`)
+		.join("");
+	return `<!doctype html><html lang="${lang}" dir="${dir}" translate="no"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} — ${esc(settings.store_name || tr(settings, "My Store"))} ${esc(tr(settings, "Admin"))}</title>
+<title>${esc(title)} — ${esc(settings.store_name || "My Store")} Admin</title>
 <style>${CSS}</style>
 </head><body><div class="admin-shell">
 <aside class="sidebar"><div class="brand">${esc(settings.store_name || "My Store")}</div>
-<div class="side-lang" style="padding:8px 14px;border-bottom:1px solid var(--line);margin-bottom:10px">
-<div style="font-size:12px;color:#94a3b8;margin-bottom:6px;font-weight:600">${esc(labels.language)}</div>
-<form id="lang-form" method="post" action="/admin/lang" style="margin:0;display:flex;align-items:center;gap:6px">
+<form method="post" action="/admin/lang" style="margin:0 0 10px;padding:0 10px">
 <input type="hidden" name="return" value="">
-<select name="lang" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit" onchange="var f=document.getElementById('lang-form');if(f){var r=f.querySelector('[name=return]');if(r)r.value=location.pathname+location.search;f.submit();}">
-<option value="en" ${lang === "en" ? "selected" : ""}>${esc(tr(settings, "English"))}</option>
-<option value="fr" ${lang === "fr" ? "selected" : ""}>${esc(tr(settings, "Français"))}</option>
-<option value="ar" ${lang === "ar" ? "selected" : ""}>${esc(tr(settings, "العربية"))}</option>
-</select>
+<label style="font-size:12px;color:#94a3b8">${t("Language", "Langue", "اللغة")}
+<select name="lang" style="width:100%;padding:8px;border-radius:8px" onchange="this.form.elements['return'].value=location.pathname+location.search;this.form.submit()">${options}</select></label>
 </form>
-</div>
 ${nav.map(([href, label, key]) => `<a href="${href}" class="${active === key ? "active" : ""}">${label}</a>`).join("")}
 <div class="spacer"></div>
-<a href="/" target="_blank">${esc(labels.viewStore)}</a>
-<form method="post" action="/admin/logout" style="margin:0"><button class="btn btn-sm" style="width:100%;margin-top:6px;background:#1f2937;color:#e5e7eb;border-color:#374151">${esc(labels.logout)}</button></form>
-<div class="side-foot">${esc(labels.private)}</div></aside>
+<a href="/" target="_blank">${t("View store ↗", "Voir la boutique ↗", "عرض المتجر ↗")}</a>
+<form method="post" action="/admin/logout" style="margin:0"><button class="btn btn-sm" style="width:100%;margin-top:6px;background:#1f2937;color:#e5e7eb;border-color:#374151">${t("Log out", "Déconnexion", "تسجيل الخروج")}</button></form>
+<div class="side-foot">${t("Private dashboard", "Tableau de bord privé", "لوحة تحكم خاصة")}</div></aside>
 <main class="admin-main">${body}</main>
 </div></body></html>`;
 }

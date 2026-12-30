@@ -1,6 +1,7 @@
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import { hashPassword, verifyPassword } from "../src/auth";
+import { adminLayout } from "../src/render";
 import {
 	deliveryFeeFor,
 	normalizeColors,
@@ -72,4 +73,18 @@ it("normalizes JSON array strings and plain text for product options", () => {
 	expect(normalizeColors('[{"label":"أحمر","data_label":"red","hex":"#dc2626"}]')).toEqual([
 		{ label: "أحمر", data_label: "red", hex: "#dc2626" },
 	]);
+});
+
+it("uses admin_language for the dashboard sidebar, not store_language", () => {
+	const html = adminLayout("Settings", "", "settings", {
+		admin_language: "fr",
+		store_language: "ar",
+		store_dir: "rtl",
+	});
+	expect(html).toContain('lang="fr" dir="ltr" translate="no"');
+	expect(html).toContain("Aperçu");
+	expect(html).toContain("Paramètres");
+	expect(html).toContain("Langue");
+	expect(html).toContain(">Français</option>");
+	expect(html).not.toContain("اللغة");
 });
