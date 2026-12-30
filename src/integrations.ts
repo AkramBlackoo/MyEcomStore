@@ -12,6 +12,7 @@ import {
 	t,
 } from "./lib";
 import type { Row } from "./lib";
+import { tr } from "./i18n";
 
 export interface Order {
 	id: number;
@@ -366,7 +367,10 @@ export async function createOrder(
 				}
 				const colorId = variantsJson.colors[idx]?.id;
 				if (colorId && !isColorAvailable(variantsJson, valueId, colorId)) {
-					return json({ ok: false, error: "Selected color is not available in this size" }, 400);
+					return json(
+						{ ok: false, error: tr(settings, "Selected color is not available in this size") },
+						400,
+					);
 				}
 			}
 		}
@@ -374,7 +378,7 @@ export async function createOrder(
 		if (selectedSize && variantsJson.colorDependsOnValue) {
 			const exists = variantsJson.values.some((v) => v.label === selectedSize);
 			if (!exists && variantsJson.values.length) {
-				return json({ ok: false, error: "Invalid size" }, 400);
+				return json({ ok: false, error: tr(settings, "Invalid size") }, 400);
 			}
 		}
 	}

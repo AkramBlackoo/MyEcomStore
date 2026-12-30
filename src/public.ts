@@ -1,5 +1,6 @@
 import { esc, getSettings, html, isImageUrl, json, mapPage, mapProduct, money, t } from "./lib";
 import type { Row } from "./lib";
+import { tr } from "./i18n";
 import { orderSectionHtml, productPageHtml, publicLayout, renderBlocks } from "./render";
 
 export async function handlePublic(
@@ -25,7 +26,7 @@ export async function handlePublic(
 				const cover = p.blocks.find((b) => b.type === "image" && isImageUrl(b.url));
 				return `<a href="/p/${esc(p.slug)}" class="card card-tight" style="display:block;color:inherit;text-decoration:none">
 ${cover ? `<img src="${esc(cover.url)}" alt="${esc(p.title)}" style="width:100%;border-radius:9px;margin-bottom:10px" loading="lazy">` : ""}
-<strong>${esc(p.title)}</strong><div class="small muted">View landing page →</div></a>`;
+<strong>${esc(p.title)}</strong><div class="small muted">${esc(tr(settings, "View landing page →"))}</div></a>`;
 			})
 			.join("");
 		const productCards = (products.results ?? [])
@@ -34,18 +35,18 @@ ${cover ? `<img src="${esc(cover.url)}" alt="${esc(p.title)}" style="width:100%;
 				return `<a href="/product/${esc(p.slug)}" class="card card-tight" style="display:block;color:inherit;text-decoration:none">
 ${p.images[0] ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}" style="width:100%;border-radius:9px;margin-bottom:10px" loading="lazy">` : ""}
 <strong>${esc(p.name)}</strong><div style="font-weight:800;color:var(--brand)">${esc(money(p.price, currency))}</div>
-<div class="small muted">Order now →</div></a>`;
+<div class="small muted">${esc(tr(settings, "Order now →"))}</div></a>`;
 			})
 			.join("");
 		const body = `<div class="pub-text">
 <h1>${esc(settings.store_name || "My Store")}</h1>
 ${
 	!pages.results?.length && !products.results?.length
-		? `<div class="alert alert-info">Your store is online! Open the <a href="/admin">admin dashboard</a> to set your password, create a product and build your first landing page.</div>`
+		? `<div class="alert alert-info">${tr(settings, 'Your store is online! Open the <a href="/admin">admin dashboard</a> to set your password, create a product and build your first landing page.')}</div>`
 		: ""
 }
-${pageCards ? `<h2 style="margin-top:18px">Landing pages</h2>${pageCards}` : ""}
-${productCards ? `<h2 style="margin-top:18px">Products</h2>${productCards}` : ""}
+${pageCards ? `<h2 style="margin-top:18px">${esc(tr(settings, "Landing pages"))}</h2>${pageCards}` : ""}
+${productCards ? `<h2 style="margin-top:18px">${esc(tr(settings, "Products"))}</h2>${productCards}` : ""}
 </div>`;
 		return html(publicLayout(settings.store_name || "My Store", body, settings));
 	}
@@ -57,7 +58,7 @@ ${productCards ? `<h2 style="margin-top:18px">Products</h2>${productCards}` : ""
 			.bind(pageMatch[1])
 			.first<Row>();
 		if (!row) {
-			return new Response("Page not found", { status: 404 });
+			return new Response(tr(settings, "Page not found"), { status: 404 });
 		}
 		const page = mapPage(row);
 		const productRow = page.product_id
@@ -92,7 +93,7 @@ ${productCards ? `<h2 style="margin-top:18px">Products</h2>${productCards}` : ""
 			.bind(productMatch[1])
 			.first<Row>();
 		if (!row) {
-			return new Response("Product not found", { status: 404 });
+			return new Response(tr(settings, "Product not found"), { status: 404 });
 		}
 		const product = mapProduct(row);
 		return html(
@@ -111,5 +112,5 @@ ${productCards ? `<h2 style="margin-top:18px">Products</h2>${productCards}` : ""
 		);
 	}
 
-	return new Response("Not found", { status: 404 });
+	return new Response(tr(settings, "Not found"), { status: 404 });
 }

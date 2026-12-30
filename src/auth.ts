@@ -1,4 +1,5 @@
 import { getSettings, setSetting, redirect } from "./lib";
+import { tr } from "./i18n";
 
 const COOKIE = "ms_session";
 const SESSION_DAYS = 7;
@@ -206,17 +207,25 @@ export function sameOrigin(request: Request): boolean {
 	}
 }
 
-export function unauthorized(): Response {
+export function unauthorized(settings: Record<string, string> = {}): Response {
 	return htmlError(
 		"Forbidden",
 		"This request could not be verified. Please reload the page and try again.",
 		403,
+		settings,
 	);
 }
 
-export function htmlError(title: string, message: string, status: number): Response {
+export function htmlError(
+	title: string,
+	message: string,
+	status: number,
+	settings: Record<string, string> = {},
+): Response {
+	const pageTitle = tr(settings, title);
+	const pageMessage = tr(settings, message);
 	return new Response(
-		`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(title)}</title><style>body{font-family:system-ui,sans-serif;background:#f6f7fb;color:#141824;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}.card{background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:24px;max-width:420px;box-shadow:0 1px 3px rgba(16,24,40,.08)}h1{font-size:20px;margin:0 0 8px}p{margin:0 0 16px;color:#667085}a{color:#2257e8}</style></head><body><div class="card"><h1>${escHtml(title)}</h1><p>${escHtml(message)}</p><a href="/admin">Go to dashboard</a></div></body></html>`,
+		`<!doctype html><html lang="${escHtml(settings.store_language || "en")}" dir="${settings.store_language === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(pageTitle)}</title><style>body{font-family:system-ui,sans-serif;background:#f6f7fb;color:#141824;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}.card{background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:24px;max-width:420px;box-shadow:0 1px 3px rgba(16,24,40,.08)}h1{font-size:20px;margin:0 0 8px}p{margin:0 0 16px;color:#667085}a{color:#2257e8}</style></head><body><div class="card"><h1>${escHtml(pageTitle)}</h1><p>${escHtml(pageMessage)}</p><a href="/admin">${escHtml(tr(settings, "Go to dashboard"))}</a></div></body></html>`,
 		{ status, headers: { "content-type": "text/html; charset=utf-8" } },
 	);
 }

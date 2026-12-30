@@ -1,4 +1,5 @@
 import { htmlError } from "./auth";
+import { getSettings } from "./lib";
 import { handleAdmin } from "./admin";
 import { createOrder } from "./integrations";
 import { handlePublic } from "./public";
@@ -9,6 +10,7 @@ export default {
 		const path = url.pathname;
 		const db = env.DB;
 
+		const settings = await getSettings(db).catch((): Record<string, string> => ({}));
 		try {
 			if (path === "/api/order" && request.method === "POST") {
 				return await createOrder(db, request, ctx);
@@ -16,11 +18,11 @@ export default {
 			if (path.startsWith("/img/") && request.method === "GET") {
 				const key = path.slice(1);
 				if (!/^img\/[a-f0-9-]{36}\.(jpg|png|webp|gif|avif|bmp|heic|heif)$/i.test(key)) {
-					return htmlError("Image not found", "This image does not exist.", 404);
+					return htmlError("Image not found", "This image does not exist.", 404, settings);
 				}
 				const obj = await env.IMAGES.getWithMetadata<{ type?: string }>(key, "arrayBuffer");
 				if (!obj.value) {
-					return htmlError("Image not found", "This image does not exist.", 404);
+					return htmlError("Image not found", "This image does not exist.", 404, settings);
 				}
 				const mime = obj.metadata?.type ?? `image/${key.split(".").pop()}`;
 				return new Response(obj.value, {
@@ -36,7 +38,12 @@ export default {
 			return await handlePublic(request, db, path);
 		} catch (error) {
 			console.error("Worker error:", error);
-			return htmlError("Something went wrong", "Please reload the page and try again.", 500);
+			return htmlError(
+				"Something went wrong",
+				"Please reload the page and try again.",
+				500,
+				settings,
+			);
 		}
 	},
 } satisfies ExportedHandler<Env>;

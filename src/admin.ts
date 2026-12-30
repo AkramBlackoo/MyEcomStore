@@ -9,6 +9,7 @@ import {
 	hashPassword,
 } from "./auth";
 import { runIntegrations } from "./integrations";
+import { tr } from "./i18n";
 import type { Order } from "./integrations";
 import {
 	emptyProductVariants,
@@ -38,14 +39,14 @@ import { adminLayout } from "./render";
 
 const ORDER_STATUSES = ["new", "confirmed", "shipped", "delivered", "canceled"];
 
-function flash(query: URLSearchParams): string {
+function flash(query: URLSearchParams, settings: Record<string, string>): string {
 	const msg = query.get("msg");
 	const err = query.get("err");
 	if (err) {
-		return `<div class="alert alert-error">${esc(err)}</div>`;
+		return `<div class="alert alert-error">${esc(tr(settings, err))}</div>`;
 	}
 	if (msg) {
-		return `<div class="alert alert-ok">${esc(msg)}</div>`;
+		return `<div class="alert alert-ok">${esc(tr(settings, msg))}</div>`;
 	}
 	return "";
 }
@@ -180,12 +181,16 @@ initImageManagers();
 </script>`;
 }
 
-function uploadControl(label = "Upload image", multiple = false): string {
+function uploadControl(
+	settings: Record<string, string>,
+	label = "Upload image",
+	multiple = false,
+): string {
 	return `<span class="upload-ctrl" data-upload-wrap>
 <input type="file" accept="image/*" ${multiple ? "multiple" : ""} data-upload-file style="display:none!important">
 <div class="upload-zone" data-upload-zone><div class="upload-icon">⬆</div>
-<button type="button" class="btn btn-upload" data-upload data-label="${esc(label)}">${esc(label)}</button>
-<span class="small muted">${multiple ? "Select one or several photos from your PC or phone · JPG, PNG, WebP" : "Choose a photo from your PC or phone · JPG, PNG, WebP"}</span>
+<button type="button" class="btn btn-upload" data-upload data-label="${esc(tr(settings, label))}">${esc(tr(settings, label))}</button>
+<span class="small muted">${esc(tr(settings, multiple ? "Select one or several photos from your PC or phone · JPG, PNG, WebP" : "Choose a photo from your PC or phone · JPG, PNG, WebP"))}</span>
 </div></span>`;
 }
 
@@ -217,54 +222,59 @@ refresh();
 </script>`;
 }
 
-function blockTemplate(type: Block["type"], label: string, fields: string): string {
+function blockTemplate(
+	settings: Record<string, string>,
+	type: Block["type"],
+	label: string,
+	fields: string,
+): string {
 	return `<template id="tpl-${type}"><div class="block-card">
-<div class="block-head"><span class="block-type"><span class="block-num"></span>. ${label}</span>
+<div class="block-head"><span class="block-type"><span class="block-num"></span>. ${esc(tr(settings, label))}</span>
 <span class="actions">
 <button type="button" class="btn btn-sm" data-act="up">↑</button>
 <button type="button" class="btn btn-sm" data-act="down">↓</button>
-<button type="button" class="btn btn-sm btn-danger" data-act="remove">Remove</button>
+<button type="button" class="btn btn-sm btn-danger" data-act="remove">${esc(tr(settings, "Remove"))}</button>
 </span></div>
 <input type="hidden" data-name="type" value="${type}">
 ${fields}
 </div></template>`;
 }
 
-function blockEditor(b: Block): string {
+function blockEditor(b: Block, settings: Record<string, string>): string {
 	const head = `<div class="block-head"><span class="block-type"><span class="block-num"></span>. ${esc(b.type)}</span>
 <span class="actions"><button type="button" class="btn btn-sm" data-act="up">↑</button>
 <button type="button" class="btn btn-sm" data-act="down">↓</button>
-<button type="button" class="btn btn-sm btn-danger" data-act="remove">Remove</button></span></div>
+<button type="button" class="btn btn-sm btn-danger" data-act="remove">${esc(tr(settings, "Remove"))}</button></span></div>
 <input type="hidden" data-name="type" value="${esc(b.type)}">`;
 	if (b.type === "image") {
 		return `<div class="block-card">${head}
-<div class="field"><label>Image (upload from your device or paste a URL)</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<input data-url data-single-image data-name="url" value="${esc(b.url)}" placeholder="https://... or /img/..." required style="flex:1;min-width:200px">
-${uploadControl()}</div><div class="image-manager" data-single-preview></div></div>
-<div class="field"><label>Caption or link (optional)</label><input data-name="caption" value="${esc(b.caption)}" placeholder="Text under image, or https:// link to make image clickable"></div>
+<div class="field"><label>${esc(tr(settings, "Image (upload from your device or paste a URL)"))}</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+<input data-url data-single-image data-name="url" value="${esc(b.url)}" placeholder="${esc(tr(settings, "https://... or /img/..."))}" required style="flex:1;min-width:200px">
+${uploadControl(settings)}</div><div class="image-manager" data-single-preview></div></div>
+<div class="field"><label>${esc(tr(settings, "Caption or link (optional)"))}</label><input data-name="caption" value="${esc(b.caption)}" placeholder="${esc(tr(settings, "Text under image, or https:// link to make image clickable"))}"></div>
 </div>`;
 	}
 	if (b.type === "text") {
 		return `<div class="block-card">${head}
-<div class="field"><label>Heading (optional)</label><input data-name="heading" value="${esc(b.heading)}"></div>
-<div class="field"><label>Text</label><textarea data-name="body">${esc(b.body)}</textarea></div>
+<div class="field"><label>${esc(tr(settings, "Heading (optional)"))}</label><input data-name="heading" value="${esc(b.heading)}"></div>
+<div class="field"><label>${esc(tr(settings, "Text"))}</label><textarea data-name="body">${esc(b.body)}</textarea></div>
 </div>`;
 	}
 	if (b.type === "video") {
 		return `<div class="block-card">${head}
-<div class="field"><label>YouTube link or direct MP4 URL</label><input data-url data-name="url" value="${esc(b.url)}" placeholder="https://youtube.com/watch?v=..." required></div>
+<div class="field"><label>${esc(tr(settings, "YouTube link or direct MP4 URL"))}</label><input data-url data-name="url" value="${esc(b.url)}" placeholder="${esc(tr(settings, "https://youtube.com/watch?v=..."))}" required></div>
 </div>`;
 	}
 	if (b.type === "button") {
 		return `<div class="block-card">${head}
-<div class="field"><label>Button text</label><input data-name="label" value="${esc(b.label)}" placeholder="Order now"></div>
-<div class="field"><label>Button link</label><input data-name="url" value="${esc(b.url)}" placeholder="#order or https://..."></div>
+<div class="field"><label>${esc(tr(settings, "Button text"))}</label><input data-name="label" value="${esc(b.label)}" placeholder="${esc(tr(settings, "Order now"))}"></div>
+<div class="field"><label>${esc(tr(settings, "Button link"))}</label><input data-name="url" value="${esc(b.url)}" placeholder="${esc(tr(settings, "#order or https://..."))}"></div>
 </div>`;
 	}
 	return `<div class="block-card">${head}
-<div class="field"><label>Order form heading</label><input data-name="heading" value="${esc(b.heading)}" placeholder="Order now"></div>
-<div class="field"><label><input type="checkbox" data-name="show_variants" value="1" ${b.showVariants !== false ? "checked" : ""}> Show product variants (size / color)</label>
-<div class="hint">This block shows the linked product and the cash-on-delivery order form. Seed "order" at the end of your landing page.</div></div>
+<div class="field"><label>${esc(tr(settings, "Order form heading"))}</label><input data-name="heading" value="${esc(b.heading)}" placeholder="${esc(tr(settings, "Order now"))}"></div>
+<div class="field"><label><input type="checkbox" data-name="show_variants" value="1" ${b.showVariants !== false ? "checked" : ""}> ${esc(tr(settings, "Show product variants (size / color)"))}</label>
+<div class="hint">${esc(tr(settings, 'This block shows the linked product and the cash-on-delivery order form. Seed "order" at the end of your landing page.'))}</div></div>
 </div>`;
 }
 
@@ -438,87 +448,87 @@ function productForm(
 	const offerRows = offers
 		.map(
 			(o) => `<div class="opt-row">
-<div class="field"><label>Text buyer sees</label><input data-name="label" value="${esc(o.label)}" placeholder="e.g. 1 قطعة / عرض 2 قطع"></div>
-<div class="field"><label>Pieces (qty)</label><input data-name="quantity" type="number" min="1" max="50" step="1" value="${o.quantity}" required></div>
+<div class="field"><label>${esc(tr(settings, "Text buyer sees"))}</label><input data-name="label" value="${esc(o.label)}" placeholder="${esc(tr(settings, "e.g. 1 قطعة / عرض 2 قطع"))}"></div>
+<div class="field"><label>${esc(tr(settings, "Pieces (qty)"))}</label><input data-name="quantity" type="number" min="1" max="50" step="1" value="${o.quantity}" required></div>
 <div class="field"><label>Total price (${esc(currency)})</label><input data-name="price" type="number" min="0" step="1" value="${o.price}" required></div>
-<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="offers">Remove</button></div>
+<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="offers">${esc(tr(settings, "Remove"))}</button></div>
 </div>`,
 		)
 		.join("");
-	return `<div class="page-head"><h1>${p.id ? "Edit product" : "New product"}</h1><a class="btn" href="/admin/products">← Back to products</a></div>
+	return `<div class="page-head"><h1>${p.id ? "Edit product" : "New product"}</h1><a class="btn" href="/admin/products">${esc(tr(settings, "← Back to products"))}</a></div>
 <form method="post" action="${url}">
 <div class="card">
-<div class="field"><label for="p-name">Product title *</label><input id="p-name" name="name" value="${esc(p.name ?? "")}" required maxlength="200"></div>
+<div class="field"><label for="p-name">${esc(tr(settings, "Product title *"))}</label><input id="p-name" name="name" value="${esc(p.name ?? "")}" required maxlength="200"></div>
 <div class="field-inline">
-<div class="field"><label for="p-slug">URL slug</label><input id="p-slug" name="slug" value="${esc(p.slug ?? "")}" placeholder="auto-from-title"><div class="hint">Used in /product/your-slug</div></div>
+<div class="field"><label for="p-slug">${esc(tr(settings, "URL slug"))}</label><input id="p-slug" name="slug" value="${esc(p.slug ?? "")}" placeholder="${esc(tr(settings, "auto-from-title"))}"><div class="hint">${esc(tr(settings, "Used in /product/your-slug"))}</div></div>
 <div class="field"><label for="p-price">Base price (${esc(currency)})</label><input id="p-price" name="price" type="number" min="0" step="1" value="${esc(p.price ?? 0)}" required></div>
 </div>
 <div class="field-inline">
-<div class="field"><label for="p-compare">Compare-at price (optional)</label><input id="p-compare" name="compare_price" type="number" min="0" step="1" value="${esc(p.compare_price ?? 0)}"></div>
-<div class="field"><label>Status</label><select name="active"><option value="1" ${p.active !== 0 ? "selected" : ""}>Active (visible)</option><option value="0" ${p.active === 0 ? "selected" : ""}>Hidden</option></select></div>
+<div class="field"><label for="p-compare">${esc(tr(settings, "Compare-at price (optional)"))}</label><input id="p-compare" name="compare_price" type="number" min="0" step="1" value="${esc(p.compare_price ?? 0)}"></div>
+<div class="field"><label>${esc(tr(settings, "Status"))}</label><select name="active"><option value="1" ${p.active !== 0 ? "selected" : ""}>${esc(tr(settings, "Active (visible)"))}</option><option value="0" ${p.active === 0 ? "selected" : ""}>${esc(tr(settings, "Hidden"))}</option></select></div>
 </div>
 <div class="field-inline">
-<div class="field"><label>Free delivery for this product?</label><select name="free_delivery"><option value="0" ${p.free_delivery ? "" : "selected"}>No — use wilaya delivery fees</option><option value="1" ${p.free_delivery ? "selected" : ""}>Yes — free delivery (0 DZD)</option></select><div class="hint">When enabled, shipping is free for every wilaya.</div></div>
-<div class="field"><label>Page design template</label><select name="template"><option value="lf1" selected>Premium Drop — sage green hero, slate features, coral CTA</option></select><div class="hint">Choose the look for this product page. Content stays the same.</div></div>
+<div class="field"><label>${esc(tr(settings, "Free delivery for this product?"))}</label><select name="free_delivery"><option value="0" ${p.free_delivery ? "" : "selected"}>${esc(tr(settings, "No — use wilaya delivery fees"))}</option><option value="1" ${p.free_delivery ? "selected" : ""}>${esc(tr(settings, "Yes — free delivery (0 DZD)"))}</option></select><div class="hint">${esc(tr(settings, "When enabled, shipping is free for every wilaya."))}</div></div>
+<div class="field"><label>${esc(tr(settings, "Page design template"))}</label><select name="template"><option value="lf1" selected>${esc(tr(settings, "Premium Drop — sage green hero, slate features, coral CTA"))}</option></select><div class="hint">${esc(tr(settings, "Choose the look for this product page. Content stays the same."))}</div></div>
 </div>
-<div class="field"><label for="p-desc">Description / offer explanation</label><textarea id="p-desc" name="description">${esc(p.description ?? "")}</textarea>
-<div class="hint">Write anything in Arabic or French, e.g. what is included in each offer.</div></div>
-<div class="field"><label>Product images (upload from your device)</label>
+<div class="field"><label for="p-desc">${esc(tr(settings, "Description / offer explanation"))}</label><textarea id="p-desc" name="description">${esc(p.description ?? "")}</textarea>
+<div class="hint">${esc(tr(settings, "Write anything in Arabic or French, e.g. what is included in each offer."))}</div></div>
+<div class="field"><label>${esc(tr(settings, "Product images (upload from your device)"))}</label>
 <input type="hidden" name="images" data-url data-images-input value="${esc(images)}">
 <div class="image-manager" data-image-manager>
 <div class="image-grid" data-image-grid></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">${uploadControl("Upload images", true)}<span class="small muted">Pick several photos. You can delete any image before or after saving.</span></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">${uploadControl(settings, "Upload images")}<span class="small muted">${esc(tr(settings, "Pick several photos. You can delete any image before or after saving."))}</span></div>
 </div>
 </div>
-<div class="card"><h2>1. Offers / packages (quantity + price)</h2>
-<p class="muted small">Each row is one choice the buyer sees. Put the <strong>pieces quantity</strong> and the <strong>total price</strong> for that offer — for example: 1 piece / 4000, 2 pieces / 5000. When the buyer picks an offer, the order is saved with that exact quantity and price. Write the buyer-facing text in Arabic if you want.</p>
+<div class="card"><h2>${esc(tr(settings, "1. Offers / packages (quantity + price)"))}</h2>
+<p class="muted small">${tr(settings, "Each row is one choice the buyer sees. Put the <strong>pieces quantity</strong> and the <strong>total price</strong> for that offer — for example: 1 piece / 4000, 2 pieces / 5000. When the buyer picks an offer, the order is saved with that exact quantity and price. Write the buyer-facing text in Arabic if you want.")}</p>
 <div id="offers">${offerRows}</div>
-<button type="button" class="btn" data-opt-act="add" data-opt-kind="offers">+ Add another offer</button>
+<button type="button" class="btn" data-opt-act="add" data-opt-kind="offers">${esc(tr(settings, "+ Add another offer"))}</button>
 </div>
 </h2>
-<p class="muted small">Define one main option (e.g. "Size", "Look", "Cut") with values (S, M, L, 42). Add shared colors once — they appear on every value. Toggle "Color availability depends on [option]" to cross out unavailable color/value pairs.</p>
+<p class="muted small">${esc(tr(settings, 'Define one main option (e.g. "Size", "Look", "Cut") with values (S, M, L, 42). Add shared colors once — they appear on every value. Toggle "Color availability depends on [option]" to cross out unavailable color/value pairs.'))}</p>
 <div class="field-inline">
-<div class="field"><label>Option name</label><input id="v-option-name" placeholder="Size" value="Size"></div>
-<div class="field"><label><input type="checkbox" id="v-depends"> Color availability depends on this option</label>
-<div class="hint">When off, every color is available in every value. When on, deselect colors per value.</div></div>
+<div class="field"><label>${esc(tr(settings, "Option name"))}</label><input id="v-option-name" placeholder="${esc(tr(settings, "Size"))}" value="Size"></div>
+<div class="field"><label><input type="checkbox" id="v-depends"> ${esc(tr(settings, "Color availability depends on this option"))}</label>
+<div class="hint">${esc(tr(settings, "When off, every color is available in every value. When on, deselect colors per value."))}</div></div>
 </div>
-<div class="field"><label>Shared colors (added once, appear on every value)</label>
+<div class="field"><label>${esc(tr(settings, "Shared colors (added once, appear on every value)"))}</label>
 <div id="v-colors" class="color-list"></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<input id="v-color-name" placeholder="Color name (e.g. Black)" style="flex:1;min-width:120px">
+<input id="v-color-name" placeholder="${esc(tr(settings, "Color name (e.g. Black)"))}" style="flex:1;min-width:120px">
 <input type="color" id="v-color-hex" value="#000000" style="padding:2px;height:36px;width:56px">
-<button type="button" class="btn" id="v-color-add">+ Add color</button>
+<button type="button" class="btn" id="v-color-add">${esc(tr(settings, "+ Add color"))}</button>
 </div></div>
-<div class="field"><label>Values</label>
+<div class="field"><label>${esc(tr(settings, "Values"))}</label>
 <div id="v-values"></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap">
-<input id="v-value-label" placeholder="New value, e.g. M" style="flex:1;min-width:120px">
-<button type="button" class="btn" id="v-value-add">+ Add value</button>
+<input id="v-value-label" placeholder="${esc(tr(settings, "New value, e.g. M"))}" style="flex:1;min-width:120px">
+<button type="button" class="btn" id="v-value-add">${esc(tr(settings, "+ Add value"))}</button>
 </div></div>
 <input type="hidden" name="variants_json" id="v-json" value="${esc(variantsJson)}">
 <input type="hidden" name="sizes" id="sizes-data" value="${esc(sizes)}">
 <input type="hidden" name="colors" id="colors-data" value="">
-<div class="hint">Legacy size/color fields are kept in sync automatically.</div>
-<div class="field"><label>Size guide / variant note (optional)</label><input name="variant_note" value="${esc(p.variant_note ?? "")}" placeholder="e.g. S: 50-60 kg, M: 60-70 kg, L: 70-80 kg">
-<div class="hint">Shown under the selectors in the order form.</div></div>
-<button class="btn btn-primary" type="submit">Save product</button>
+<div class="hint">${esc(tr(settings, "Legacy size/color fields are kept in sync automatically."))}</div>
+<div class="field"><label>${esc(tr(settings, "Size guide / variant note (optional)"))}</label><input name="variant_note" value="${esc(p.variant_note ?? "")}" placeholder="${esc(tr(settings, "e.g. S: 50-60 kg, M: 60-70 kg, L: 70-80 kg"))}">
+<div class="hint">${esc(tr(settings, "Shown under the selectors in the order form."))}</div></div>
+<button class="btn btn-primary" type="submit">${esc(tr(settings, "Save product"))}</button>
 </div>
 </form>
 <template id="tpl-offers"><div class="opt-row">
-<div class="field"><label>Text buyer sees</label><input data-name="label" placeholder="e.g. عرض 2 قطع"></div>
-<div class="field"><label>Pieces (qty)</label><input data-name="quantity" type="number" min="1" max="50" step="1" value="1" required></div>
+<div class="field"><label>${esc(tr(settings, "Text buyer sees"))}</label><input data-name="label" placeholder="${esc(tr(settings, "e.g. عرض 2 قطع"))}"></div>
+<div class="field"><label>${esc(tr(settings, "Pieces (qty)"))}</label><input data-name="quantity" type="number" min="1" max="50" step="1" value="1" required></div>
 <div class="field"><label>Total price (${esc(currency)})</label><input data-name="price" type="number" min="0" step="1" value="0" required></div>
-<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="offers">Remove</button></div>
+<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="offers">${esc(tr(settings, "Remove"))}</button></div>
 </div></template>
 <template id="tpl-colors"><div class="color-row">
-<div class="field"><label>Your data name</label><input data-name="data_label" placeholder="red"></div>
-<div class="field"><label>Buyer sees</label><input data-name="label" placeholder="أحمر"></div>
-<div class="field"><label>Show a square?</label><div style="display:flex;align-items:center;gap:8px;min-height:40px"><input type="checkbox" data-name="square" value="1" onchange="var i=this.closest('.color-row').querySelector('[data-hex-picker]');i.disabled=!this.checked;"> <input type="color" value="#000000" data-hex-picker disabled style="padding:2px;height:36px;width:56px"></div></div>
-<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="colors" style="align-self:end">Remove</button></div>
+<div class="field"><label>${esc(tr(settings, "Your data name"))}</label><input data-name="data_label" placeholder="${esc(tr(settings, "red"))}"></div>
+<div class="field"><label>${esc(tr(settings, "Buyer sees"))}</label><input data-name="label" placeholder="أحمر"></div>
+<div class="field"><label>${esc(tr(settings, "Show a square?"))}</label><div style="display:flex;align-items:center;gap:8px;min-height:40px"><input type="checkbox" data-name="square" value="1" onchange="var i=this.closest('.color-row').querySelector('[data-hex-picker]');i.disabled=!this.checked;"> <input type="color" value="#000000" data-hex-picker disabled style="padding:2px;height:36px;width:56px"></div></div>
+<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="colors" style="align-self:end">${esc(tr(settings, "Remove"))}</button></div>
 <input type="hidden" data-name="hex" value="">
 <div class="color-preview"></div>
 </div></template>
-${optionsScript()}${variantsScript()}${uploadScript()}`;
+${optionsScript()}${variantsScript(settings)}${uploadScript()}`;
 }
 
 function pageForm(
@@ -530,40 +540,40 @@ function pageForm(
 	const pg = page ?? {};
 	const blocks = normalizeBlocks(pg.blocks ?? []);
 	const selectedProduct = Number(pg.product_id ?? 0);
-	return `<div class="page-head"><h1>${pg.id ? "Edit landing page" : "New landing page"}</h1><a class="btn" href="/admin/pages">← Back to pages</a></div>
+	return `<div class="page-head"><h1>${pg.id ? "Edit landing page" : "New landing page"}</h1><a class="btn" href="/admin/pages">${esc(tr(settings, "← Back to pages"))}</a></div>
 <form method="post" action="${url}">
-<div class="card"><h2>Page details</h2>
+<div class="card"><h2>${esc(tr(settings, "Page details"))}</h2>
 <div class="field-inline">
-<div class="field"><label for="pg-title">Page title *</label><input id="pg-title" name="title" value="${esc(pg.title ?? "")}" required maxlength="200"></div>
-<div class="field"><label for="pg-slug">URL slug</label><input id="pg-slug" name="slug" value="${esc(pg.slug ?? "")}" placeholder="auto-from-title"><div class="hint">Live at /p/your-slug</div></div>
+<div class="field"><label for="pg-title">${esc(tr(settings, "Page title *"))}</label><input id="pg-title" name="title" value="${esc(pg.title ?? "")}" required maxlength="200"></div>
+<div class="field"><label for="pg-slug">${esc(tr(settings, "URL slug"))}</label><input id="pg-slug" name="slug" value="${esc(pg.slug ?? "")}" placeholder="${esc(tr(settings, "auto-from-title"))}"><div class="hint">${esc(tr(settings, "Live at /p/your-slug"))}</div></div>
 </div>
 <div class="field-inline">
-<div class="field"><label for="pg-product">Linked product</label><select id="pg-product" name="product_id">
-<option value="">— No product —</option>
+<div class="field"><label for="pg-product">${esc(tr(settings, "Linked product"))}</label><select id="pg-product" name="product_id">
+<option value="">${esc(tr(settings, "— No product —"))}</option>
 ${products.map((p) => `<option value="${p.id}" ${selectedProduct === Number(p.id) ? "selected" : ""}>${esc(p.name)} — ${mapProduct(p).offers.length ? "from " : ""}${esc(money(p.price, settings.currency || "DZD"))}</option>`).join("")}
-</select><div class="hint">Shown in any "Order form" block at the end of the page.</div></div>
-<div class="field"><label>Published</label><select name="published"><option value="1" ${pg.published !== 0 ? "selected" : ""}>Yes (public)</option><option value="0" ${pg.published === 0 ? "selected" : ""}>No (hidden)</option></select></div>
+</select><div class="hint">${esc(tr(settings, 'Shown in any "Order form" block at the end of the page.'))}</div></div>
+<div class="field"><label>${esc(tr(settings, "Published"))}</label><select name="published"><option value="1" ${pg.published !== 0 ? "selected" : ""}>${esc(tr(settings, "Yes (public)"))}</option><option value="0" ${pg.published === 0 ? "selected" : ""}>${esc(tr(settings, "No (hidden)"))}</option></select></div>
 </div>
-<div class="field"><label>SEO description (optional)</label><input name="seo_description" value="${esc(pg.seo_description ?? "")}" maxlength="300"></div>
+<div class="field"><label>${esc(tr(settings, "SEO description (optional)"))}</label><input name="seo_description" value="${esc(pg.seo_description ?? "")}" maxlength="300"></div>
 </div>
-<div class="card"><h2>Page builder</h2>
-<p class="muted small">Add blocks in the order you want them to appear. Use ↑ and ↓ to reorder. For the classic "image after image" landing page: add several Image blocks, then one Order form block at the end.</p>
-<div id="blocks">${blocks.map(blockEditor).join("")}</div>
+<div class="card"><h2>${esc(tr(settings, "Page builder"))}</h2>
+<p class="muted small">${esc(tr(settings, 'Add blocks in the order you want them to appear. Use ↑ and ↓ to reorder. For the classic "image after image" landing page: add several Image blocks, then one Order form block at the end.'))}</p>
+<div id="blocks">${blocks.map((b) => blockEditor(b, settings)).join("")}</div>
 <div class="add-bar">
-<button type="button" class="btn" data-act="add" data-type="image">+ Image</button>
-<button type="button" class="btn" data-act="add" data-type="text">+ Text</button>
-<button type="button" class="btn" data-act="add" data-type="video">+ Video</button>
-<button type="button" class="btn" data-act="add" data-type="button">+ Button</button>
-<button type="button" class="btn btn-primary" data-act="add" data-type="order">+ Order form</button>
+<button type="button" class="btn" data-act="add" data-type="image">${esc(tr(settings, "+ Image"))}</button>
+<button type="button" class="btn" data-act="add" data-type="text">${esc(tr(settings, "+ Text"))}</button>
+<button type="button" class="btn" data-act="add" data-type="video">${esc(tr(settings, "+ Video"))}</button>
+<button type="button" class="btn" data-act="add" data-type="button">${esc(tr(settings, "+ Button"))}</button>
+<button type="button" class="btn btn-primary" data-act="add" data-type="order">${esc(tr(settings, "+ Order form"))}</button>
 </div>
-<button type="submit" class="btn btn-primary">Save page</button>
+<button type="submit" class="btn btn-primary">${esc(tr(settings, "Save page"))}</button>
 </div>
 </form>
-${blockTemplate("image", "Image", `<div class="field"><label>Image (upload from your device or paste a URL)</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input data-url data-single-image data-name="url" placeholder="https://... or /img/..." required style="flex:1;min-width:200px">${uploadControl()}</div><div class="image-manager" data-single-preview></div></div><div class="field"><label>Caption or link (optional)</label><input data-name="caption" placeholder="Caption text, or https:// link"></div>`)}
-${blockTemplate("text", "Text", `<div class="field"><label>Heading (optional)</label><input data-name="heading"></div><div class="field"><label>Text</label><textarea data-name="body"></textarea></div>`)}
-${blockTemplate("video", "Video", `<div class="field"><label>YouTube link or direct MP4 URL</label><input data-url data-name="url" placeholder="https://youtube.com/watch?v=..." required></div>`)}
-${blockTemplate("button", "Button", `<div class="field"><label>Button text</label><input data-name="label" placeholder="Order now"></div><div class="field"><label>Button link</label><input data-name="url" value="#order"></div>`)}
-${blockTemplate("order", "Order form", `<div class="field"><label>Order form heading</label><input data-name="heading" value="Order now"></div><div class="field"><label><input type="checkbox" data-name="show_variants" value="1" checked> Show product variants</label></div>`)}
+${blockTemplate(settings, "image", tr(settings, "Image"), `<div class="field"><label>${esc(tr(settings, "Image (upload from your device or paste a URL)"))}</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input data-url data-single-image data-name="url" placeholder="${esc(tr(settings, "https://... or /img/..."))}" required style="flex:1;min-width:200px">${uploadControl(settings)}</div><div class="image-manager" data-single-preview></div></div><div class="field"><label>${esc(tr(settings, "Caption or link (optional)"))}</label><input data-name="caption" placeholder="${esc(tr(settings, "Caption text, or https:// link"))}"></div>`)}
+${blockTemplate(settings, "text", "Text", `<div class="field"><label>${esc(tr(settings, "Heading (optional)"))}</label><input data-name="heading"></div><div class="field"><label>${esc(tr(settings, "Text"))}</label><textarea data-name="body"></textarea></div>`)}
+${blockTemplate(settings, "video", "Video", `<div class="field"><label>${esc(tr(settings, "YouTube link or direct MP4 URL"))}</label><input data-url data-name="url" placeholder="${esc(tr(settings, "https://youtube.com/watch?v=..."))}" required></div>`)}
+${blockTemplate(settings, "button", "Button", `<div class="field"><label>${esc(tr(settings, "Button text"))}</label><input data-name="label" placeholder="${esc(tr(settings, "Order now"))}"></div><div class="field"><label>${esc(tr(settings, "Button link"))}</label><input data-name="url" value="#order"></div>`)}
+${blockTemplate(settings, "order", "Order form", `<div class="field"><label>${esc(tr(settings, "Order form heading"))}</label><input data-name="heading" value="Order now"></div><div class="field"><label><input type="checkbox" data-name="show_variants" value="1" checked> ${esc(tr(settings, "Show product variants"))}</label></div>`)}
 ${builderScript()}${uploadScript()}`;
 }
 
@@ -598,13 +608,14 @@ export async function handleAdmin(
 		}
 		if (method === "POST") {
 			if (!sameOrigin(request)) {
-				return unauthorized();
+				return unauthorized(settings);
 			}
 			const form = await request.formData();
 			const pass = formValue(form, "password");
 			if (pass.length < 8) {
 				return html(
 					layoutAuth(
+						settings,
 						"Set up your dashboard",
 						"Password must be at least 8 characters.",
 						"/admin/setup",
@@ -620,12 +631,13 @@ export async function handleAdmin(
 		}
 		return html(
 			layoutAuth(
+				settings,
 				"Set up your dashboard",
 				"",
 				"/admin/setup",
 				"Create password",
 				true,
-				flash(url.searchParams),
+				flash(url.searchParams, settings),
 			),
 		);
 	}
@@ -638,19 +650,25 @@ export async function handleAdmin(
 		}
 		if (method === "POST") {
 			if (!sameOrigin(request)) {
-				return unauthorized();
+				return unauthorized(settings);
 			}
 			const form = await request.formData();
 			const pass = formValue(form, "password");
 			const hash = settings.admin_password_hash ?? "";
 			if (!hash || !(await verifyPassword(pass, hash))) {
 				return html(
-					layoutAuth("Admin login", "Wrong password. Try again.", "/admin/login", "Log in"),
+					layoutAuth(
+						settings,
+						"Admin login",
+						"Wrong password. Try again.",
+						"/admin/login",
+						"Log in",
+					),
 				);
 			}
 			return redirect("/admin", 302, { "set-cookie": await createSessionCookie(db, request) });
 		}
-		return html(layoutAuth("Admin login", "", "/admin/login", "Log in"));
+		return html(layoutAuth(settings, "Admin login", "", "/admin/login", "Log in"));
 	}
 
 	if (path === "/admin/logout" && method === "POST") {
@@ -664,7 +682,7 @@ export async function handleAdmin(
 
 	if (path === "/admin/upload" && method === "POST") {
 		if (!sameOrigin(request)) {
-			return unauthorized();
+			return unauthorized(settings);
 		}
 		const form = await request.formData();
 		const file = form.get("file");
@@ -703,22 +721,22 @@ export async function handleAdmin(
 		const newOrders = await db
 			.prepare("SELECT COUNT(*) AS c FROM orders WHERE status = 'new'")
 			.first<Row>();
-		const body = `${flash(url.searchParams)}
-<div class="page-head"><h1>Overview</h1><div class="actions"><a class="btn btn-primary" href="/admin/products/new">+ New product</a><a class="btn" href="/admin/pages/new">+ New landing page</a></div></div>
+		const body = `${flash(url.searchParams, settings)}
+<div class="page-head"><h1>${esc(tr(settings, "Overview"))}</h1><div class="actions"><a class="btn btn-primary" href="/admin/products/new">${esc(tr(settings, "+ New product"))}</a><a class="btn" href="/admin/pages/new">${esc(tr(settings, "+ New landing page"))}</a></div></div>
 <div class="stats">
-<div class="stat"><div class="num">${p?.c ?? 0}</div><div class="lbl">Products</div></div>
-<div class="stat"><div class="num">${pg?.c ?? 0}</div><div class="lbl">Landing pages</div></div>
-<div class="stat"><div class="num">${o?.c ?? 0}</div><div class="lbl">Orders</div></div>
-<div class="stat"><div class="num">${newOrders?.c ?? 0}</div><div class="lbl">New orders</div></div>
-<div class="stat"><div class="num">${esc(money(Number(revenue?.s ?? 0), settings.currency || "DZD"))}</div><div class="lbl">Revenue</div></div>
+<div class="stat"><div class="num">${p?.c ?? 0}</div><div class="lbl">${esc(tr(settings, "Products"))}</div></div>
+<div class="stat"><div class="num">${pg?.c ?? 0}</div><div class="lbl">${esc(tr(settings, "Landing pages"))}</div></div>
+<div class="stat"><div class="num">${o?.c ?? 0}</div><div class="lbl">${esc(tr(settings, "Orders"))}</div></div>
+<div class="stat"><div class="num">${newOrders?.c ?? 0}</div><div class="lbl">${esc(tr(settings, "New orders"))}</div></div>
+<div class="stat"><div class="num">${esc(money(Number(revenue?.s ?? 0), settings.currency || "DZD"))}</div><div class="lbl">${esc(tr(settings, "Revenue"))}</div></div>
 </div>
-<div class="card"><div class="page-head"><h2>Recent orders</h2><a class="btn btn-sm" href="/admin/orders">All orders →</a></div>
+<div class="card"><div class="page-head"><h2>${esc(tr(settings, "Recent orders"))}</h2><a class="btn btn-sm" href="/admin/orders">${esc(tr(settings, "All orders →"))}</a></div>
 ${
 	(recent.results ?? []).length
-		? `<div class="table-wrap"><table><thead><tr><th>Code</th><th>Customer</th><th>Phone</th><th>Wilaya</th><th>Product</th><th>Total</th><th>Status</th></tr></thead><tbody>
-${(recent.results ?? []).map((r) => `<tr><td><a href="/admin/orders">${esc(r.order_code)}</a></td><td>${esc(r.customer_name)}</td><td>${esc(r.phone)}</td><td>${esc(r.wilaya)}</td><td>${esc(r.product_name)}</td><td>${esc(money(r.total_price, settings.currency || "DZD"))}</td><td>${statusBadge(r.status)}</td></tr>`).join("")}
+		? `<div class="table-wrap"><table><thead><tr><th>${esc(tr(settings, "Code"))}</th><th>${esc(tr(settings, "Customer"))}</th><th>${esc(tr(settings, "Phone"))}</th><th>${esc(tr(settings, "Wilaya"))}</th><th>${esc(tr(settings, "Product"))}</th><th>${esc(tr(settings, "Total"))}</th><th>${esc(tr(settings, "Status"))}</th></tr></thead><tbody>
+${(recent.results ?? []).map((r) => `<tr><td><a href="/admin/orders">${esc(r.order_code)}</a></td><td>${esc(r.customer_name)}</td><td>${esc(r.phone)}</td><td>${esc(r.wilaya)}</td><td>${esc(r.product_name)}</td><td>${esc(money(r.total_price, settings.currency || "DZD"))}</td><td>${statusBadge(r.status, settings)}</td></tr>`).join("")}
 </tbody></table></div>`
-		: `<p class="muted">No orders yet. Create a product and a landing page to start selling.</p>`
+		: `<p class="muted">${esc(tr(settings, "No orders yet. Create a product and a landing page to start selling."))}</p>`
 }
 </div>`;
 		return html(adminLayout("Overview", body, "overview", settings));
@@ -728,7 +746,7 @@ ${(recent.results ?? []).map((r) => `<tr><td><a href="/admin/orders">${esc(r.ord
 	if (path === "/admin/products") {
 		if (method === "POST") {
 			if (!sameOrigin(request)) {
-				return unauthorized();
+				return unauthorized(settings);
 			}
 			const form = await request.formData();
 			const name = formValue(form, "name");
@@ -765,11 +783,11 @@ ${(recent.results ?? []).map((r) => `<tr><td><a href="/admin/orders">${esc(r.ord
 		}
 		const rows =
 			(await db.prepare("SELECT * FROM products ORDER BY id DESC").all<Row>()).results ?? [];
-		const body = `${flash(url.searchParams)}
-<div class="page-head"><h1>Products</h1><a class="btn btn-primary" href="/admin/products/new">+ New product</a></div>
+		const body = `${flash(url.searchParams, settings)}
+<div class="page-head"><h1>${esc(tr(settings, "Products"))}</h1><a class="btn btn-primary" href="/admin/products/new">${esc(tr(settings, "+ New product"))}</a></div>
 <div class="card">${
 			rows.length
-				? `<div class="table-wrap"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Slug</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+				? `<div class="table-wrap"><table><thead><tr><th></th><th>${esc(tr(settings, "Name"))}</th><th>${esc(tr(settings, "Price"))}</th><th>${esc(tr(settings, "Slug"))}</th><th>${esc(tr(settings, "Status"))}</th><th>${esc(tr(settings, "Actions"))}</th></tr></thead><tbody>
 ${rows
 	.map((r) => {
 		const p = mapProduct(r);
@@ -779,12 +797,12 @@ ${rows
 <td>${p.offers.length ? "From " : ""}${esc(money(p.price, settings.currency || "DZD"))}${p.offers.length ? `<div class="small muted">${p.offers.length} offers</div>` : ""}</td>
 <td class="small muted">${esc(p.slug)}</td>
 <td><span class="badge ${p.active ? "badge-confirmed" : "badge-canceled"}">${p.active ? "Active" : "Hidden"}</span></td>
-<td><div class="actions"><a class="btn btn-sm" href="/admin/products/${p.id}/edit">Edit</a><a class="btn btn-sm" href="/product/${esc(p.slug)}" target="_blank">View</a>
-<form method="post" action="/admin/products/${p.id}/delete" onsubmit="return confirm('Delete this product?')"><button class="btn btn-sm btn-danger" type="submit">Delete</button></form></div></td></tr>`;
+<td><div class="actions"><a class="btn btn-sm" href="/admin/products/${p.id}/edit">${esc(tr(settings, "Edit"))}</a><a class="btn btn-sm" href="/product/${esc(p.slug)}" target="_blank">${esc(tr(settings, "View"))}</a>
+<form method="post" action="/admin/products/${p.id}/delete" onsubmit="return confirm('Delete this product?')"><button class="btn btn-sm btn-danger" type="submit">${esc(tr(settings, "Delete"))}</button></form></div></td></tr>`;
 	})
 	.join("")}
 </tbody></table></div>`
-				: `<p class="muted">No products yet. Click "+ New product" to create your first one.</p>`
+				: `<p class="muted">${esc(tr(settings, 'No products yet. Click "+ New product" to create your first one.'))}</p>`
 		}</div>`;
 		return html(adminLayout("Products", body, "products", settings));
 	}
@@ -823,7 +841,7 @@ ${rows
 	m = path.match(/^\/admin\/products\/(\d+)$/);
 	if (m && method === "POST") {
 		if (!sameOrigin(request)) {
-			return unauthorized();
+			return unauthorized(settings);
 		}
 		const id = Number(m[1]);
 		const form = await request.formData();
@@ -865,7 +883,7 @@ ${rows
 	m = path.match(/^\/admin\/products\/(\d+)\/delete$/);
 	if (m && method === "POST") {
 		if (!sameOrigin(request)) {
-			return unauthorized();
+			return unauthorized(settings);
 		}
 		await db.prepare("DELETE FROM products WHERE id = ?").bind(Number(m[1])).run();
 		return redirect("/admin/products?msg=Product%20deleted");
@@ -875,7 +893,7 @@ ${rows
 	if (path === "/admin/pages") {
 		if (method === "POST") {
 			if (!sameOrigin(request)) {
-				return unauthorized();
+				return unauthorized(settings);
 			}
 			const form = await request.formData();
 			const title = formValue(form, "title");
@@ -899,11 +917,11 @@ ${rows
 		}
 		const rows =
 			(await db.prepare("SELECT * FROM pages ORDER BY id DESC").all<Row>()).results ?? [];
-		const body = `${flash(url.searchParams)}
-<div class="page-head"><h1>Landing pages</h1><a class="btn btn-primary" href="/admin/pages/new">+ New landing page</a></div>
+		const body = `${flash(url.searchParams, settings)}
+<div class="page-head"><h1>${esc(tr(settings, "Landing pages"))}</h1><a class="btn btn-primary" href="/admin/pages/new">${esc(tr(settings, "+ New landing page"))}</a></div>
 <div class="card">${
 			rows.length
-				? `<div class="table-wrap"><table><thead><tr><th>Title</th><th>URL</th><th>Blocks</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+				? `<div class="table-wrap"><table><thead><tr><th>${esc(tr(settings, "Title"))}</th><th>${esc(tr(settings, "URL"))}</th><th>${esc(tr(settings, "Blocks"))}</th><th>${esc(tr(settings, "Status"))}</th><th>${esc(tr(settings, "Actions"))}</th></tr></thead><tbody>
 ${rows
 	.map((r) => {
 		const pg = mapPage(r);
@@ -912,12 +930,12 @@ ${rows
 <td class="small muted">/p/${esc(pg.slug)}</td>
 <td>${pg.blocks.length}</td>
 <td><span class="badge ${pg.published ? "badge-confirmed" : "badge-canceled"}">${pg.published ? "Live" : "Hidden"}</span></td>
-<td><div class="actions"><a class="btn btn-sm" href="/admin/pages/${pg.id}/edit">Edit</a><a class="btn btn-sm" href="/p/${esc(pg.slug)}" target="_blank">View</a>
-<form method="post" action="/admin/pages/${pg.id}/delete" onsubmit="return confirm('Delete this page?')"><button class="btn btn-sm btn-danger" type="submit">Delete</button></form></div></td></tr>`;
+<td><div class="actions"><a class="btn btn-sm" href="/admin/pages/${pg.id}/edit">${esc(tr(settings, "Edit"))}</a><a class="btn btn-sm" href="/p/${esc(pg.slug)}" target="_blank">${esc(tr(settings, "View"))}</a>
+<form method="post" action="/admin/pages/${pg.id}/delete" onsubmit="return confirm('Delete this page?')"><button class="btn btn-sm btn-danger" type="submit">${esc(tr(settings, "Delete"))}</button></form></div></td></tr>`;
 	})
 	.join("")}
 </tbody></table></div>`
-				: `<p class="muted">No landing pages yet. Create one with stacked images and an order form at the end.</p>`
+				: `<p class="muted">${esc(tr(settings, "No landing pages yet. Create one with stacked images and an order form at the end."))}</p>`
 		}</div>`;
 		return html(adminLayout("Pages", body, "pages", settings));
 	}
@@ -960,7 +978,7 @@ ${rows
 	m = path.match(/^\/admin\/pages\/(\d+)$/);
 	if (m && method === "POST") {
 		if (!sameOrigin(request)) {
-			return unauthorized();
+			return unauthorized(settings);
 		}
 		const id = Number(m[1]);
 		const form = await request.formData();
@@ -989,7 +1007,7 @@ ${rows
 	m = path.match(/^\/admin\/pages\/(\d+)\/delete$/);
 	if (m && method === "POST") {
 		if (!sameOrigin(request)) {
-			return unauthorized();
+			return unauthorized(settings);
 		}
 		await db.prepare("DELETE FROM pages WHERE id = ?").bind(Number(m[1])).run();
 		return redirect("/admin/pages?msg=Page%20deleted");
@@ -1008,11 +1026,11 @@ ${rows
 				).results ?? [])
 			: ((await db.prepare("SELECT * FROM orders ORDER BY id DESC LIMIT 300").all<Row>()).results ??
 				[]);
-		const body = `${flash(url.searchParams)}
-<div class="page-head"><h1>Orders</h1><div class="actions">${["", ...ORDER_STATUSES].map((s) => `<a class="btn btn-sm ${filter === s ? "btn-primary" : ""}" href="/admin/orders${s ? "?status=" + s : ""}">${s ? s[0].toUpperCase() + s.slice(1) : "All"}</a>`).join("")}</div></div>
+		const body = `${flash(url.searchParams, settings)}
+<div class="page-head"><h1>${esc(tr(settings, "Orders"))}</h1><div class="actions">${["", ...ORDER_STATUSES].map((s) => `<a class="btn btn-sm ${filter === s ? "btn-primary" : ""}" href="/admin/orders${s ? "?status=" + s : ""}">${s ? s[0].toUpperCase() + s.slice(1) : "All"}</a>`).join("")}</div></div>
 <div class="card">${
 			rows.length
-				? `<div class="table-wrap"><table><thead><tr><th>Code / Date</th><th>Customer</th><th>Product</th><th>Wilaya</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+				? `<div class="table-wrap"><table><thead><tr><th>${esc(tr(settings, "Code / Date"))}</th><th>${esc(tr(settings, "Customer"))}</th><th>${esc(tr(settings, "Product"))}</th><th>${esc(tr(settings, "Wilaya"))}</th><th>${esc(tr(settings, "Total"))}</th><th>${esc(tr(settings, "Status"))}</th><th>${esc(tr(settings, "Actions"))}</th></tr></thead><tbody>
 ${rows
 	.map(
 		(r) => `<tr>
@@ -1021,15 +1039,15 @@ ${rows
 <td>${esc(r.product_name)}${r.variant ? `<br><span class="small muted">${esc(r.variant)}</span>` : ""}${r.selected_color_labels ? `<br><span class="small muted">Data colors: ${esc(r.selected_color_labels)}</span>` : ""}<br><span class="small muted">×${esc(r.quantity)}</span></td>
 <td>${esc(r.wilaya)}</td>
 <td><strong>${esc(money(r.total_price, settings.currency || "DZD"))}</strong><br><span class="small muted">incl. ${esc(money(r.delivery_fee, settings.currency || "DZD"))} delivery</span></td>
-<td>${statusBadge(r.status)}</td>
+<td>${statusBadge(r.status, settings)}</td>
 <td><div class="actions">
-<form method="post" action="/admin/orders/${r.id}/status"><select name="status" class="small">${ORDER_STATUSES.map((s) => `<option value="${s}" ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select><button class="btn btn-sm" type="submit">Save</button></form>
-<form method="post" action="/admin/orders/${r.id}/retry"><button class="btn btn-sm" type="submit" title="Resend to Meta CAPI and Google Sheets">Retry sync</button></form>
+<form method="post" action="/admin/orders/${r.id}/status"><select name="status" class="small">${ORDER_STATUSES.map((s) => `<option value="${s}" ${r.status === s ? "selected" : ""}>${s}</option>`).join("")}</select><button class="btn btn-sm" type="submit">${esc(tr(settings, "Save"))}</button></form>
+<form method="post" action="/admin/orders/${r.id}/retry"><button class="btn btn-sm" type="submit" title="${esc(tr(settings, "Resend to Meta CAPI and Google Sheets"))}">${esc(tr(settings, "Retry sync"))}</button></form>
 </div><div class="small muted" style="margin-top:4px">Meta: ${r.meta_sent ? "✓" : "—"} · TikTok: ${r.tiktok_sent ? "✓" : "—"} · Sheets: ${r.sheets_sent ? "✓" : "—"}</div></td></tr>`,
 	)
 	.join("")}
 </tbody></table></div>`
-				: `<p class="muted">No orders yet.</p>`
+				: `<p class="muted">${esc(tr(settings, "No orders yet."))}</p>`
 		}</div>`;
 		return html(adminLayout("Orders", body, "orders", settings));
 	}
@@ -1037,7 +1055,7 @@ ${rows
 	m = path.match(/^\/admin\/orders\/(\d+)\/status$/);
 	if (m && method === "POST") {
 		if (!sameOrigin(request)) {
-			return unauthorized();
+			return unauthorized(settings);
 		}
 		const form = await request.formData();
 		const status = formValue(form, "status");
@@ -1053,7 +1071,7 @@ ${rows
 	m = path.match(/^\/admin\/orders\/(\d+)\/retry$/);
 	if (m && method === "POST") {
 		if (!sameOrigin(request)) {
-			return unauthorized();
+			return unauthorized(settings);
 		}
 		const order = await db
 			.prepare("SELECT * FROM orders WHERE id = ?")
@@ -1069,7 +1087,7 @@ ${rows
 	if (path === "/admin/lang") {
 		if (method === "POST") {
 			if (!sameOrigin(request)) {
-				return unauthorized();
+				return unauthorized(settings);
 			}
 			const form = await request.formData();
 			const lang = formValue(form, "lang");
@@ -1086,7 +1104,7 @@ ${rows
 	if (path === "/admin/settings") {
 		if (method === "POST") {
 			if (!sameOrigin(request)) {
-				return unauthorized();
+				return unauthorized(settings);
 			}
 			const form = await request.formData();
 			const keys = [
@@ -1144,67 +1162,67 @@ ${rows
 			return redirect("/admin/settings?msg=Settings%20saved");
 		}
 		const v = (k: string) => esc(settings[k] ?? "");
-		const body = `${flash(url.searchParams)}
-<div class="page-head"><h1>Settings</h1></div>
-<div class="card"><h2>Store</h2><form method="post" action="/admin/settings">
+		const body = `${flash(url.searchParams, settings)}
+<div class="page-head"><h1>${esc(tr(settings, "Settings"))}</h1></div>
+<div class="card"><h2>${esc(tr(settings, "Store"))}</h2><form method="post" action="/admin/settings">
 <div class="field-inline">
-<div class="field"><label>Store name</label><input name="store_name" value="${v("store_name")}"></div>
-<div class="field"><label>Currency</label><input name="currency" value="${v("currency")}" placeholder="DZD"></div>
+<div class="field"><label>${esc(tr(settings, "Store name"))}</label><input name="store_name" value="${v("store_name")}"></div>
+<div class="field"><label>${esc(tr(settings, "Currency"))}</label><input name="currency" value="${v("currency")}" placeholder="${esc(tr(settings, "DZD"))}"></div>
 </div>
 <div class="field-inline">
-<div class="field"><label>Default delivery fee (DZD)</label><input name="default_delivery_fee" type="number" min="0" value="${v("default_delivery_fee")}"></div>
-<div class="field"><label>Text direction</label><select name="store_dir"><option value="ltr" ${settings.store_dir !== "rtl" ? "selected" : ""}>Left to right</option><option value="rtl" ${settings.store_dir === "rtl" ? "selected" : ""}>Right to left (Arabic)</option></select></div>
+<div class="field"><label>${esc(tr(settings, "Default delivery fee (DZD)"))}</label><input name="default_delivery_fee" type="number" min="0" value="${v("default_delivery_fee")}"></div>
+<div class="field"><label>${esc(tr(settings, "Text direction"))}</label><select name="store_dir"><option value="ltr" ${settings.store_dir !== "rtl" ? "selected" : ""}>${esc(tr(settings, "Left to right"))}</option><option value="rtl" ${settings.store_dir === "rtl" ? "selected" : ""}>${esc(tr(settings, "Right to left (Arabic)"))}</option></select></div>
 </div>
 <div class="field-inline">
-<div class="field"><label>Language (form labels)</label><select name="store_language"><option value="en" ${settings.store_language === "en" || !settings.store_language ? "selected" : ""}>English</option><option value="fr" ${settings.store_language === "fr" ? "selected" : ""}>Français</option><option value="ar" ${settings.store_language === "ar" ? "selected" : ""}>العربية</option></select></div>
-<div class="field"><label>Theme</label><select name="theme"><option value="light" ${settings.theme !== "dark" ? "selected" : ""}>Light</option><option value="dark" ${settings.theme === "dark" ? "selected" : ""}>Dark</option></select></div>
+<div class="field"><label>${esc(tr(settings, "Language (form labels)"))}</label><select name="store_language"><option value="en" ${settings.store_language === "en" || !settings.store_language ? "selected" : ""}>${esc(tr(settings, "English"))}</option><option value="fr" ${settings.store_language === "fr" ? "selected" : ""}>${esc(tr(settings, "Français"))}</option><option value="ar" ${settings.store_language === "ar" ? "selected" : ""}>${esc(tr(settings, "العربية"))}</option></select></div>
+<div class="field"><label>${esc(tr(settings, "Theme"))}</label><select name="theme"><option value="light" ${settings.theme !== "dark" ? "selected" : ""}>${esc(tr(settings, "Light"))}</option><option value="dark" ${settings.theme === "dark" ? "selected" : ""}>${esc(tr(settings, "Dark"))}</option></select></div>
 </div>
 <div class="field-inline">
-<div class="field"><label>Accent color (optional)</label><input name="accent_color" value="${v("accent_color")}" placeholder="#dc2626"></div>
-<div class="field"><label>Logo image URL (optional)</label><input name="logo_url" value="${v("logo_url")}" placeholder="https://..."></div>
+<div class="field"><label>${esc(tr(settings, "Accent color (optional)"))}</label><input name="accent_color" value="${v("accent_color")}" placeholder="${esc(tr(settings, "#dc2626"))}"></div>
+<div class="field"><label>${esc(tr(settings, "Logo image URL (optional)"))}</label><input name="logo_url" value="${v("logo_url")}" placeholder="${esc(tr(settings, "https://..."))}"></div>
 </div>
-<div class="field"><label>Wilaya-specific delivery fees (optional)</label><textarea name="delivery_fees" style="min-height:90px" placeholder="Alger=400&#10;Oran=500&#10;Constantine=600">${v("delivery_fees")}</textarea>
-<div class="hint">One per line: Wilaya name = fee in DZD. Any wilaya not listed uses the default delivery fee. The order form total updates automatically.</div></div>
+<div class="field"><label>${esc(tr(settings, "Wilaya-specific delivery fees (optional)"))}</label><textarea name="delivery_fees" style="min-height:90px" placeholder="${esc(tr(settings, "Alger=400\nOran=500\nConstantine=600"))}">${v("delivery_fees")}</textarea>
+<div class="hint">${esc(tr(settings, "One per line: Wilaya name = fee in DZD. Any wilaya not listed uses the default delivery fee. The order form total updates automatically."))}</div></div>
 <div class="field-inline">
-<div class="field"><label>WhatsApp / contact URL (optional)</label><input name="contact_url" value="${v("contact_url")}" placeholder="https://wa.me/213..."></div>
-<div class="field"><label>Contact button label</label><input name="contact_label" value="${v("contact_label")}" placeholder="Chat with us"></div>
+<div class="field"><label>${esc(tr(settings, "WhatsApp / contact URL (optional)"))}</label><input name="contact_url" value="${v("contact_url")}" placeholder="${esc(tr(settings, "https://wa.me/213..."))}"></div>
+<div class="field"><label>${esc(tr(settings, "Contact button label"))}</label><input name="contact_label" value="${v("contact_label")}" placeholder="${esc(tr(settings, "Chat with us"))}"></div>
 </div>
-<div class="field"><label>Social links (optional, one per line)</label><textarea name="social_links" style="min-height:70px" placeholder="Facebook=https://facebook.com/...&#10;Instagram=https://instagram.com/...">${v("social_links")}</textarea></div>
-<div class="field"><label>Footer text (optional)</label><input name="footer_text" value="${v("footer_text")}" placeholder="Your store name"></div>
-<h2 style="margin-top:22px">Images — Cloudinary</h2>
-<p class="muted small">Create an <strong>Unsigned upload preset</strong> in Cloudinary → Settings → Upload → Upload presets → Add upload preset → Signing Mode: Unsigned. Then fill these two fields to enable the "Upload image" buttons.</p>
+<div class="field"><label>${esc(tr(settings, "Social links (optional, one per line)"))}</label><textarea name="social_links" style="min-height:70px" placeholder="${esc(tr(settings, "Facebook=https://facebook.com/...\nInstagram=https://instagram.com/..."))}">${v("social_links")}</textarea></div>
+<div class="field"><label>${esc(tr(settings, "Footer text (optional)"))}</label><input name="footer_text" value="${v("footer_text")}" placeholder="${esc(tr(settings, "Your store name"))}"></div>
+<h2 style="margin-top:22px">${esc(tr(settings, "Images — Cloudinary"))}</h2>
+<p class="muted small">${tr(settings, 'Create an <strong>Unsigned upload preset</strong> in Cloudinary → Settings → Upload → Upload presets → Add upload preset → Signing Mode: Unsigned. Then fill these two fields to enable the "Upload image" buttons.')}</p>
 <div class="field-inline">
-<div class="field"><label>Cloud name</label><input name="cloudinary_cloud_name" value="${v("cloudinary_cloud_name")}" placeholder="e.g. my-cloud"></div>
-<div class="field"><label>Unsigned upload preset</label><input name="cloudinary_upload_preset" value="${v("cloudinary_upload_preset")}" placeholder="e.g. ml_default"></div>
+<div class="field"><label>${esc(tr(settings, "Cloud name"))}</label><input name="cloudinary_cloud_name" value="${v("cloudinary_cloud_name")}" placeholder="${esc(tr(settings, "e.g. my-cloud"))}"></div>
+<div class="field"><label>${esc(tr(settings, "Unsigned upload preset"))}</label><input name="cloudinary_upload_preset" value="${v("cloudinary_upload_preset")}" placeholder="${esc(tr(settings, "e.g. ml_default"))}"></div>
 </div>
-<h2 style="margin-top:22px">Facebook Pixel + Conversions API</h2>
-<p class="muted small">Pixel ID goes in the browser, Conversions API token sends purchases from the server with the same event ID so purchases aren't double-counted. Create a System User token in Meta Business Suite with <code>ads_management</code> permission.</p>
+<h2 style="margin-top:22px">${esc(tr(settings, "Facebook Pixel + Conversions API"))}</h2>
+<p class="muted small">${tr(settings, "Pixel ID goes in the browser, Conversions API token sends purchases from the server with the same event ID so purchases aren't double-counted. Create a System User token in Meta Business Suite with <code>ads_management</code> permission.")}</p>
 <div class="field-inline">
-<div class="field"><label>Facebook Pixel ID</label><input name="pixel_id" value="${v("pixel_id")}" placeholder="Numeric ID"></div>
-<div class="field"><label>Conversions API access token</label><input name="capi_token" type="password" value="${v("capi_token")}" placeholder="EAA..."></div>
+<div class="field"><label>${esc(tr(settings, "Facebook Pixel ID"))}</label><input name="pixel_id" value="${v("pixel_id")}" placeholder="${esc(tr(settings, "Numeric ID"))}"></div>
+<div class="field"><label>${esc(tr(settings, "Conversions API access token"))}</label><input name="capi_token" type="password" value="${v("capi_token")}" placeholder="${esc(tr(settings, "EAA..."))}"></div>
 </div>
-<div class="field"><label>Extra Facebook Pixel IDs (optional, comma-separated)</label><input name="extra_pixel_ids" value="${v("extra_pixel_ids")}" placeholder="123456789, 987654321"></div>
+<div class="field"><label>${esc(tr(settings, "Extra Facebook Pixel IDs (optional, comma-separated)"))}</label><input name="extra_pixel_ids" value="${v("extra_pixel_ids")}" placeholder="${esc(tr(settings, "123456789, 987654321"))}"></div>
 <div class="field-inline">
-<div class="field"><label>TikTok Pixel ID (optional)</label><input name="tiktok_pixel_id" value="${v("tiktok_pixel_id")}" placeholder="e.g. CXXXXXXXXXXXXXXXXXXX"></div>
-<div class="field"><label>TikTok Events API access token (optional)</label><input name="tiktok_access_token" type="password" value="${v("tiktok_access_token")}" placeholder="Access token"></div>
+<div class="field"><label>${esc(tr(settings, "TikTok Pixel ID (optional)"))}</label><input name="tiktok_pixel_id" value="${v("tiktok_pixel_id")}" placeholder="${esc(tr(settings, "e.g. CXXXXXXXXXXXXXXXXXXX"))}"></div>
+<div class="field"><label>${esc(tr(settings, "TikTok Events API access token (optional)"))}</label><input name="tiktok_access_token" type="password" value="${v("tiktok_access_token")}" placeholder="${esc(tr(settings, "Access token"))}"></div>
 </div>
-<h2 style="margin-top:22px">Google Sheets</h2>
-<p class="muted small">Paste a Google Apps Script Web App URL here. Each new order is added as a row. Setup instructions are below the form.</p>
-<div class="field"><label>Google Sheets Web App URL</label><input name="sheets_webhook" value="${v("sheets_webhook")}" placeholder="https://script.google.com/macros/s/.../exec"></div>
-<h2 style="margin-top:22px">Dashboard password</h2>
-<div class="field"><label>New password (leave blank to keep current)</label><input name="new_password" type="password" minlength="8" autocomplete="new-password"></div>
-<button class="btn btn-primary" type="submit">Save settings</button></form></div>
-<div class="card"><h2>How to connect Google Sheets</h2>
+<h2 style="margin-top:22px">${esc(tr(settings, "Google Sheets"))}</h2>
+<p class="muted small">${esc(tr(settings, "Paste a Google Apps Script Web App URL here. Each new order is added as a row. Setup instructions are below the form."))}</p>
+<div class="field"><label>${esc(tr(settings, "Google Sheets Web App URL"))}</label><input name="sheets_webhook" value="${v("sheets_webhook")}" placeholder="${esc(tr(settings, "https://script.google.com/macros/s/.../exec"))}"></div>
+<h2 style="margin-top:22px">${esc(tr(settings, "Dashboard password"))}</h2>
+<div class="field"><label>${esc(tr(settings, "New password (leave blank to keep current)"))}</label><input name="new_password" type="password" minlength="8" autocomplete="new-password"></div>
+<button class="btn btn-primary" type="submit">${esc(tr(settings, "Save settings"))}</button></form></div>
+<div class="card"><h2>${esc(tr(settings, "How to connect Google Sheets"))}</h2>
 <ol style="padding-left:20px;margin:0">
-<li>Open a blank Google Sheet (sheets.google.com).</li>
-<li>Click <strong>Extensions → Apps Script</strong>.</li>
-<li>Delete everything in the editor and paste this code:</li>
+<li>${esc(tr(settings, "Open a blank Google Sheet (sheets.google.com)."))}</li>
+<li>${tr(settings, "Click <strong>Extensions → Apps Script</strong>.")}</li>
+<li>${esc(tr(settings, "Delete everything in the editor and paste this code:"))}</li>
 </ol>
 <div class="code-box" style="margin:12px 0">${esc(appsScriptCode())}</div>
 <ol start="4" style="padding-left:20px;margin:0">
-<li>Click <strong>Deploy → New deployment</strong> → click the gear next to "Select type" → choose <strong>Web app</strong>.</li>
-<li>Set "Execute as" to <strong>Me</strong> and "Who has access" to <strong>Anyone</strong>, then click <strong>Deploy</strong> and authorize.</li>
-<li>Copy the <strong>Web app URL</strong> and paste it into the field above, then click Save settings.</li>
+<li>${tr(settings, 'Click <strong>Deploy → New deployment</strong> → click the gear next to "Select type" → choose <strong>Web app</strong>.')}</li>
+<li>${tr(settings, 'Set "Execute as" to <strong>Me</strong> and "Who has access" to <strong>Anyone</strong>, then click <strong>Deploy</strong> and authorize.')}</li>
+<li>${tr(settings, "Copy the <strong>Web app URL</strong> and paste it into the field above, then click Save settings.")}</li>
 </ol></div>`;
 		return html(adminLayout("Settings", body, "settings", settings));
 	}
@@ -1212,16 +1230,17 @@ ${rows
 	return new Response("Not found", { status: 404 });
 }
 
-function statusBadge(status: unknown): string {
+function statusBadge(status: unknown, settings: Record<string, string>): string {
 	const s =
 		typeof status === "string" &&
 		["new", "confirmed", "shipped", "delivered", "canceled"].includes(status)
 			? status
 			: "new";
-	return `<span class="badge badge-${s}">${esc(s)}</span>`;
+	return `<span class="badge badge-${s}">${esc(tr(settings, s))}</span>`;
 }
 
 function layoutAuth(
+	settings: Record<string, string>,
 	title: string,
 	error: string,
 	action: string,
@@ -1229,20 +1248,25 @@ function layoutAuth(
 	firstTime = false,
 	notice = "",
 ): string {
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><style>${adminLayoutCSS()}</style></head><body>
+	return `<!doctype html><html lang="${esc(settings.store_language || "en")}" dir="${settings.store_language === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(tr(settings, title))}</title><style>${adminLayoutCSS()}</style></head><body>
 <div class="login-wrap"><div class="card">
-<h1>${esc(title)}</h1>
+<h1>${esc(tr(settings, title))}</h1>
 <p class="muted">${
 		firstTime
-			? "First time here? Choose a password (at least 8 characters) to unlock your private dashboard. You will use it every time you open /admin."
-			: "Private dashboard for managing your products, landing pages and orders."
+			? esc(
+					tr(
+						settings,
+						"First time here? Choose a password (at least 8 characters) to unlock your private dashboard. You will use it every time you open /admin.",
+					),
+				)
+			: esc(tr(settings, "Private dashboard for managing your products, landing pages and orders."))
 	}</p>
-${error ? `<div class="alert alert-error">${esc(error)}</div>` : ""}
+${error ? `<div class="alert alert-error">${esc(tr(settings, error))}</div>` : ""}
 ${notice ? `<div class="alert alert-ok">${esc(notice)}</div>` : ""}
 <form method="post" action="${action}">
-<div class="field"><label for="pw">Password</label><input id="pw" name="password" type="password" required minlength="8" autofocus autocomplete="current-password"></div>
-<button class="btn btn-primary btn-block" type="submit">${esc(button)}</button>
+<div class="field"><label for="pw">${esc(tr(settings, "Password"))}</label><input id="pw" name="password" type="password" required minlength="8" autofocus autocomplete="current-password"></div>
+<button class="btn btn-primary btn-block" type="submit">${esc(tr(settings, button))}</button>
 </form></div></div></body></html>`;
 }
 
@@ -1258,9 +1282,10 @@ h1{font-size:24px;margin:0 0 8px}.muted{color:var(--muted)}.card{background:var(
 .alert{padding:12px 14px;border-radius:9px;margin-bottom:16px}.alert-error{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}.alert-ok{background:#ecfdf3;color:#027a48;border:1px solid #abefc6}`;
 }
 
-function variantsScript(): string {
+function variantsScript(settings: Record<string, string>): string {
 	return `<script>
 (function(){
+var L = ${JSON.stringify({ remove: tr(settings, "Remove"), noColors: tr(settings, "No colors yet.") })};
 var state = { optionName: "Size", values: [], colors: [], colorDependsOnValue: false, unavailable: {} };
 function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function load(){
@@ -1317,9 +1342,9 @@ function renderValues(){
     return '<div class="card" style="padding:12px;margin-bottom:8px">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">' +
       '<strong>'+esc(v.label)+'</strong>' +
-      '<button type="button" class="btn btn-sm btn-danger" data-v-value-remove="'+i+'">Remove</button>' +
+      '<button type="button" class="btn btn-sm btn-danger" data-v-value-remove="'+i+'">'+esc(L.remove)+'</button>' +
       '</div>' +
-      (state.colors.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">'+colorChips+'</div>' : '<span class="muted small">No colors yet.</span>') +
+      (state.colors.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">'+colorChips+'</div>' : '<span class="muted small">'+esc(L.noColors)+'</span>') +
       '</div>';
   }).join('');
 }

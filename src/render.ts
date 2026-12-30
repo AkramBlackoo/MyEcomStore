@@ -11,6 +11,7 @@ import {
 } from "./lib";
 import type { Block, Product } from "./lib";
 import { COMMUNES } from "./communes";
+import { tr } from "./i18n";
 
 export const CSS = `
 :root{--bg:#f6f7fb;--card:#fff;--ink:#141824;--muted:#667085;--line:#e4e7ec;--brand:#2257e8;--brand2:#1740b8;--ok:#0e9f6e;--warn:#d97706;--danger:#dc2626;--radius:12px;--shadow:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.04)}
@@ -279,7 +280,7 @@ export function publicLayout(
 			const [label, url] = line.split("=");
 			const safe = safeUrl(url ?? "");
 			return safe
-				? `<a href="${esc(safe)}" target="_blank" rel="noopener">${esc(label || "Link")}</a>`
+				? `<a href="${esc(safe)}" target="_blank" rel="noopener">${esc(label || tr(settings, "Link"))}</a>`
 				: "";
 		})
 		.filter(Boolean)
@@ -315,42 +316,17 @@ export function adminLayout(
 	const lang =
 		settings.store_language === "ar" ? "ar" : settings.store_language === "fr" ? "fr" : "en";
 	const dir = lang === "ar" ? "rtl" : "ltr";
-	const allLabels = {
-		en: {
-			overview: "Overview",
-			products: "Products",
-			pages: "Pages",
-			orders: "Orders",
-			settings: "Settings",
-			viewStore: "View store ↗",
-			logout: "Log out",
-			private: "Private dashboard",
-			language: "Language",
-		},
-		fr: {
-			overview: "Aperçu",
-			products: "Produits",
-			pages: "Pages",
-			orders: "Commandes",
-			settings: "Paramètres",
-			viewStore: "Voir la boutique ↗",
-			logout: "Déconnexion",
-			private: "Tableau de bord privé",
-			language: "Langue",
-		},
-		ar: {
-			overview: "نظرة عامة",
-			products: "المنتجات",
-			pages: "الصفحات",
-			orders: "الطلبات",
-			settings: "الإعدادات",
-			viewStore: "عرض المتجر ↗",
-			logout: "تسجيل الخروج",
-			private: "لوحة تحكم خاصة",
-			language: "اللغة",
-		},
+	const labels = {
+		overview: tr(settings, "Overview"),
+		products: tr(settings, "Products"),
+		pages: tr(settings, "Pages"),
+		orders: tr(settings, "Orders"),
+		settings: tr(settings, "Settings"),
+		viewStore: tr(settings, "View store ↗"),
+		logout: tr(settings, "Log out"),
+		private: tr(settings, "Private dashboard"),
+		language: tr(settings, "Language"),
 	};
-	const labels = allLabels[lang];
 	const nav = [
 		["/admin", labels.overview, "overview"],
 		["/admin/products", labels.products, "products"],
@@ -360,7 +336,7 @@ export function adminLayout(
 	];
 	return `<!doctype html><html lang="${esc(lang)}" dir="${dir}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} — ${esc(settings.store_name || "My Store")} Admin</title>
+<title>${esc(title)} — ${esc(settings.store_name || tr(settings, "My Store"))} ${esc(tr(settings, "Admin"))}</title>
 <style>${CSS}</style>
 </head><body><div class="admin-shell">
 <aside class="sidebar"><div class="brand">${esc(settings.store_name || "My Store")}</div>
@@ -369,9 +345,9 @@ export function adminLayout(
 <form id="lang-form" method="post" action="/admin/lang" style="margin:0;display:flex;align-items:center;gap:6px">
 <input type="hidden" name="return" value="">
 <select name="lang" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit" onchange="var f=document.getElementById('lang-form');if(f){var r=f.querySelector('[name=return]');if(r)r.value=location.pathname+location.search;f.submit();}">
-<option value="en" ${lang === "en" ? "selected" : ""}>English</option>
-<option value="fr" ${lang === "fr" ? "selected" : ""}>Français</option>
-<option value="ar" ${lang === "ar" ? "selected" : ""}>العربية</option>
+<option value="en" ${lang === "en" ? "selected" : ""}>${esc(tr(settings, "English"))}</option>
+<option value="fr" ${lang === "fr" ? "selected" : ""}>${esc(tr(settings, "Français"))}</option>
+<option value="ar" ${lang === "ar" ? "selected" : ""}>${esc(tr(settings, "العربية"))}</option>
 </select>
 </form>
 </div>
@@ -410,7 +386,7 @@ export function orderSectionHtml(
 	product: Product,
 	settings: Record<string, string>,
 	pageId: number | null,
-	heading = "Order now",
+	heading = t(settings, "orderNow"),
 	showVariants = true,
 	showHero = true,
 ): string {
@@ -443,6 +419,11 @@ export function orderSectionHtml(
 		ok: t(settings, "ok"),
 		orderReceived: t(settings, "orderReceived"),
 		contactSoon: t(settings, "contactSoon"),
+		commune: tr(settings, "Commune"),
+		chooseCommune: tr(settings, "Choose commune"),
+		website: tr(settings, "Website"),
+		couldNotOrder: tr(settings, "Could not place order. Please try again."),
+		networkError: tr(settings, "Network error. Please try again."),
 	};
 	const hasOffers = product.offers.length > 0;
 	const offers = hasOffers ? product.offers : [{ label: "", quantity: 1, price: product.price }];
@@ -526,13 +507,13 @@ ${heroHtml}
 <input type="hidden" name="product_id" value="${product.id}">
 <input type="hidden" name="page_id" value="${pageId ?? ""}">
 <input type="hidden" name="started_at" value="${Date.now()}">
-<div style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+<div style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-hidden="true"><label>${esc(L.website)}<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 ${offerHtml}${legacyVariantHtml}${sizesHtml}${colorsHtml}${variantNote}
 <div class="field"><label for="f-name">${esc(L.fullName)}</label><input id="f-name" type="text" name="customer_name" required maxlength="120" placeholder="${esc(L.fullNamePlaceholder)}"></div>
 <div class="field"><label for="f-phone">${esc(L.phone)}</label><input id="f-phone" type="tel" name="phone" required maxlength="30" placeholder="${esc(L.phonePlaceholder)}"></div>
 <div class="field-inline">
 <div class="field"><label for="f-wilaya">${esc(L.wilaya)}</label><select id="f-wilaya" name="wilaya" required><option value="">${esc(L.chooseWilaya)}</option>${WILAYAS.map((w) => `<option value="${esc(w)}">${esc(w)}</option>`).join("")}</select></div>
-<div class="field"><label for="f-commune">${esc("البلدية")}</label><select id="f-commune" name="commune" required><option value="">${esc("اختر البلدية")}</option></select></div>
+<div class="field"><label for="f-commune">${esc(L.commune)}</label><select id="f-commune" name="commune" required><option value="">${esc(L.chooseCommune)}</option></select></div>
 </div>
 ${qtyHtml}
 <div class="field"><label for="f-notes">${esc(L.notes)}</label><textarea id="f-notes" name="notes" maxlength="500" style="min-height:70px" placeholder="${esc(L.notesPlaceholder)}"></textarea></div>
@@ -581,7 +562,7 @@ function fillCommunes2(){
  if(!commune||!wilaya)return;
  var idx=wilayas.indexOf(wilaya.value);
  var code=idx+1;
- commune.innerHTML='<option value="">اختر البلدية</option>';
+ commune.innerHTML='<option value="">'+L.chooseCommune+'</option>';
  (communes[code]||[]).forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c;commune.appendChild(o);});
 }
 wilaya.addEventListener('change',fillCommunes2);
@@ -604,13 +585,13 @@ const fd=new FormData(form);fd.set('event_id',eventID);
 try{
 const r=await fetch('/api/order',{method:'POST',body:fd});
 const d=await r.json();
-if(!r.ok||!d.ok){err.textContent=d.error||'Could not place order. Please try again.';err.style.display='block';}
+if(!r.ok||!d.ok){err.textContent=d.error||L.couldNotOrder;err.style.display='block';}
 else{
 ok.textContent='';const strong=document.createElement('strong');strong.textContent=d.order_code+' — '+L.orderReceived;ok.appendChild(strong);ok.appendChild(document.createElement('br'));ok.appendChild(document.createTextNode(L.contactSoon));ok.style.display='block';form.reset();upd();
 if(typeof fbq==='function'){fbq('track','Purchase',{value:Number(d.value||0),currency:currency,content_ids:[String(d.product_id)],content_name:d.product_name},{eventID:eventID});}
 if(typeof ttq==='object'){ttq.track('Purchase',{content_id:String(d.product_id),content_type:'product',value:Number(d.value||0),currency:currency,order_id:d.order_code},{event_id:eventID});}
 }
-}catch(x){err.textContent='Network error. Please try again.';err.style.display='block';}
+}catch(x){err.textContent=L.networkError;err.style.display='block';}
 finally{btn.disabled=false;btn.textContent=L.confirmOrder;}
 });
 })();
@@ -631,7 +612,7 @@ export function renderBlocks(
 					return "";
 				}
 				const link = /^https?:\/\//i.test(b.caption || "") ? b.caption : "";
-				const img = `<img class="pub-img" src="${esc(url)}" alt="Image" loading="lazy">`;
+				const img = `<img class="pub-img" src="${esc(url)}" alt="${esc(tr(settings, "Image"))}" loading="lazy">`;
 				return `<div class="pub-block">${link ? `<a href="${esc(link)}">${img}</a>` : img}${!link && b.caption ? `<div class="pub-caption">${esc(b.caption)}</div>` : ""}</div>`;
 			}
 			if (b.type === "text") {
@@ -644,10 +625,10 @@ export function renderBlocks(
 				}
 				const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
 				const media = yt
-					? `<iframe src="https://www.youtube.com/embed/${esc(yt[1])}" title="Video" allowfullscreen loading="lazy"></iframe>`
+					? `<iframe src="https://www.youtube.com/embed/${esc(yt[1])}" title="${esc(tr(settings, "Video"))}" allowfullscreen loading="lazy"></iframe>`
 					: /\.(mp4|webm|ogg)$/i.test(url)
 						? `<video src="${esc(url)}" controls playsinline preload="metadata"></video>`
-						: `<a href="${esc(url)}" target="_blank" rel="noopener">Watch video ↗</a>`;
+						: `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(tr(settings, "Watch video ↗"))}</a>`;
 				return `<div class="pub-block pub-video">${media}</div>`;
 			}
 			if (b.type === "button") {
@@ -656,7 +637,7 @@ export function renderBlocks(
 					: b.url?.startsWith("/")
 						? b.url
 						: "#order";
-				return `<div class="pub-block pub-button"><a href="${esc(url)}">${esc(b.label || "Order now")}</a></div>`;
+				return `<div class="pub-block pub-button"><a href="${esc(url)}">${esc(b.label || t(settings, "orderNow"))}</a></div>`;
 			}
 			if (b.type === "order" && product) {
 				return orderSectionHtml(
