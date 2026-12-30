@@ -9,6 +9,139 @@ type VariantState = {
 	colors: Array<ColorValue>;
 };
 
+const EN = {
+	buyer: "Text the buyer sees",
+	offerEx: "2-piece offer",
+	pieces: "Pieces",
+	total: "Total price",
+	remove: "Remove",
+	option: "Option",
+	type: "Type",
+	radio: "Radio buttons",
+	value: "Values",
+	sizeEx: "L ( 60 - 70 kg ), then press Enter",
+	colors: "Colors",
+	colorEx: "Color name, then press Enter",
+	color: "Color",
+	square: "Show as a color square",
+	add: "Add",
+	del: "Delete option",
+	note: "Note under the options",
+	addOffer: "+ Add offer",
+	compare: "Compare-at price",
+	status: "Status",
+	active: "Active",
+	hidden: "Hidden",
+	free: "Free delivery",
+	yes: "Yes",
+	no: "No",
+	edit: "Edit product",
+	new: "New product",
+	back: "Back to products",
+	title: "Title",
+	url: "URL: /product/",
+	auto: "auto from title",
+	price: "Base price",
+	desc: "Description",
+	images: "Images",
+	variants: "Variants",
+	enable: "Enable variants",
+	offers: "Offers",
+	advanced: "Advanced options",
+	save: "Save product",
+	upload: "Upload images",
+	hint: "Choose photos · JPG, PNG, WebP",
+};
+const TEXT: Record<string, typeof EN> = {
+	en: EN,
+	fr: {
+		buyer: "Texte vu par l’acheteur",
+		offerEx: "Offre 2 pièces",
+		pieces: "Pièces",
+		total: "Prix total",
+		remove: "Retirer",
+		option: "Option",
+		type: "Type",
+		radio: "Boutons radio",
+		value: "Valeurs",
+		sizeEx: "L ( 60 - 70 kg ), puis Entrée",
+		colors: "Couleurs",
+		colorEx: "Nom de couleur, puis Entrée",
+		color: "Couleur",
+		square: "Afficher en carré de couleur",
+		add: "Ajouter",
+		del: "Supprimer l’option",
+		note: "Note sous les options",
+		addOffer: "+ Ajouter une offre",
+		compare: "Ancien prix barré",
+		status: "Statut",
+		active: "Actif",
+		hidden: "Masqué",
+		free: "Livraison gratuite",
+		yes: "Oui",
+		no: "Non",
+		edit: "Modifier le produit",
+		new: "Nouveau produit",
+		back: "Retour aux produits",
+		title: "Titre",
+		url: "URL : /product/",
+		auto: "généré depuis le titre",
+		price: "Prix de base",
+		desc: "Description",
+		images: "Images",
+		variants: "Variantes",
+		enable: "Activer les variantes",
+		offers: "Offres",
+		advanced: "Options avancées",
+		save: "Enregistrer le produit",
+		upload: "Importer des images",
+		hint: "Choisissez des photos · JPG, PNG, WebP",
+	},
+	ar: {
+		buyer: "النص الذي يراه الزبون",
+		offerEx: "عرض 2 قطع",
+		pieces: "عدد القطع",
+		total: "السعر الإجمالي",
+		remove: "حذف",
+		option: "الخيار",
+		type: "النوع",
+		radio: "أزرار الاختيار",
+		value: "القيم",
+		sizeEx: "L ( 60 - 70 kg ) ثم اضغط Enter",
+		colors: "الألوان",
+		colorEx: "اسم اللون ثم اضغط Enter",
+		color: "اللون",
+		square: "إظهار كمربع لون",
+		add: "إضافة",
+		del: "حذف الخيار",
+		note: "ملاحظة تحت الخيارات",
+		addOffer: "+ إضافة عرض",
+		compare: "السعر قبل التخفيض",
+		status: "الحالة",
+		active: "ظاهر",
+		hidden: "مخفي",
+		free: "توصيل مجاني",
+		yes: "نعم",
+		no: "لا",
+		edit: "تعديل المنتج",
+		new: "منتج جديد",
+		back: "العودة إلى المنتجات",
+		title: "العنوان",
+		url: "الرابط: /product/",
+		auto: "يُنشأ من العنوان",
+		price: "السعر الأساسي",
+		desc: "الوصف",
+		images: "الصور",
+		variants: "المتغيرات",
+		enable: "تفعيل المتغيرات",
+		offers: "العروض",
+		advanced: "خيارات متقدمة",
+		save: "حفظ المنتج",
+		upload: "رفع الصور",
+		hint: "اختر الصور · JPG, PNG, WebP",
+	},
+};
+
 function parseState(raw: unknown): Partial<VariantState> {
 	try {
 		const v: unknown = JSON.parse(String(raw ?? "null"));
@@ -73,12 +206,12 @@ function initialState(p: Partial<Product>, raw: unknown): VariantState {
 	};
 }
 
-function offerRow(label: string, quantity: number, price: number): string {
+function offerRow(label: string, quantity: number, price: number, T: typeof EN): string {
 	return `<div class="pf-offer">
-<label>Text the buyer sees<input name="offer_label" value="${esc(label)}" placeholder="عرض 2 قطع"></label>
-<label>Pieces<input name="offer_qty" type="number" min="1" max="50" value="${quantity}" required></label>
-<label>Total price<input name="offer_price" type="number" min="0" value="${price}" required></label>
-<button type="button" class="btn btn-sm btn-danger" data-offer-remove>Remove</button></div>`;
+<label>${T.buyer}<input name="offer_label" value="${esc(label)}" placeholder="${T.offerEx}"></label>
+<label>${T.pieces}<input name="offer_qty" type="number" min="1" max="50" value="${quantity}" required></label>
+<label>${T.total}<input name="offer_price" type="number" min="0" value="${price}" required></label>
+<button type="button" class="btn btn-sm btn-danger" data-offer-remove>${T.remove}</button></div>`;
 }
 
 function section(title: string, body: string, open = false, extra = ""): string {
@@ -89,8 +222,12 @@ const STYLE = `<style>
 .pf-section{padding:0}.pf-section summary{display:flex;align-items:center;gap:14px;padding:18px 20px;cursor:pointer;font-weight:700;list-style:none}
 .pf-section summary::before{content:"▸"}.pf-section[open] summary::before{content:"▾"}.pf-body{padding:0 20px 20px}
 .pf-switch{margin-inline-start:auto;width:20px;height:20px}
-.pf-option{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
-.pf-chips{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:8px}
+.pf-option{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,2.2fr) auto;gap:12px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.pf-del{margin-top:24px}.pf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.field .pf-check{display:flex;align-items:center;gap:8px;min-height:42px}.field .pf-check input{width:auto}
+.pf-add #v-hex{flex:0 0 56px;width:56px;height:42px;padding:2px}
+@media(max-width:900px){.pf-option{grid-template-columns:1fr}.pf-del{margin-top:0;justify-self:start}}
+.pf-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .pf-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid #f0a6c8;background:#fdf0f6;color:#141824;border-radius:6px}
 .pf-chip button{border:0;background:none;cursor:pointer;font-size:18px}
 .pf-add{display:flex;gap:8px}.pf-add input:not([type=color]){flex:1;min-width:0}
@@ -105,12 +242,12 @@ const STYLE = `<style>
 const SCRIPT = `<script>
 (function(){
 var json=document.getElementById('v-json'), state=JSON.parse(json.value);
-var $=function(id){return document.getElementById(id);}
+var $=function(id){return document.getElementById(id);};
 function chip(text,hex,list,i){
 var el=document.createElement('span');el.className='pf-chip';
 if(hex){var s=document.createElement('span');s.style.cssText='width:18px;height:18px;border-radius:4px;border:1px solid #999;background:'+hex;el.appendChild(s);}
 el.appendChild(document.createTextNode(text));
-var x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Remove '+text);
+var x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label',text+' ×');
 x.onclick=function(){list.splice(i,1);draw();};el.appendChild(x);return el;
 }
 function draw(){
@@ -144,6 +281,10 @@ export function productForm(
 	rawVariants: unknown = null,
 ): string {
 	const p = product ?? {};
+	const T = TEXT[settings.store_language] ?? EN;
+	const upload = uploadButton
+		.replaceAll("Upload images", T.upload)
+		.replace("Select one or several photos from your PC or phone · JPG, PNG, WebP", T.hint);
 	const state = initialState(p, rawVariants);
 	state.values ??= [];
 	const currency = esc(settings.currency || "DZD");
@@ -155,44 +296,48 @@ export function productForm(
 		`<select name="${name}"><option value="1" ${on ? "selected" : ""}>${yes}</option><option value="0" ${on ? "" : "selected"}>${no}</option></select>`;
 
 	const images = `<div class="field"><input type="hidden" name="images" data-url data-images-input value="${esc((p.images ?? []).join("\n"))}">
-<div class="image-manager" data-image-manager><div class="image-grid" data-image-grid></div>${uploadButton}</div></div>`;
+<div class="image-manager" data-image-manager><div class="image-grid" data-image-grid></div>${upload}</div></div>`;
 
 	const variants = `<div id="v-fields">
-<div class="pf-option">${field("Option", `<input id="v-name" value="${esc(state.optionName)}" placeholder="اختر المقاس الذي يناسبك">`)}
-${field("Type", `<select disabled><option>Radio buttons</option></select>`)}
-<div class="field"><label>Value</label><div class="pf-chips" id="v-values"></div>
-<div class="pf-add"><input id="v-size" placeholder="L ( 60 - 70 kg ), then press Enter"><button type="button" class="btn" id="v-size-add">Add</button></div></div>
-<button type="button" class="btn btn-sm btn-danger" id="v-clear-sizes">🗑 Delete option</button></div>
-<div class="pf-option">${field("Option", `<input value="Colors" disabled>`)}
-<div class="field"><label>Value</label><div class="pf-chips" id="v-colors"></div>
-<div class="pf-add"><input id="v-color" placeholder="Color name, then press Enter"><input id="v-hex" type="color" value="#000000" aria-label="Color" style="width:56px;height:42px;padding:2px"><button type="button" class="btn" id="v-color-add">Add</button></div>
-<label><input type="checkbox" id="v-square" checked style="width:auto"> Show as a color square</label></div>
-<button type="button" class="btn btn-sm btn-danger" id="v-clear-colors">🗑 Delete option</button></div>
-${field("Note under the options", `<input name="variant_note" value="${esc(p.variant_note ?? "")}">`)}
+<div class="pf-option">
+${field(T.option, `<input id="v-name" value="${esc(state.optionName)}" placeholder="اختر المقاس الذي يناسبك">`)}
+${field(T.type, `<select disabled><option>${T.radio}</option></select>`)}
+<div class="field"><label>${T.value}</label><div class="pf-chips" id="v-values"></div>
+<div class="pf-add"><input id="v-size" placeholder="${T.sizeEx}"><button type="button" class="btn" id="v-size-add">${T.add}</button></div></div>
+<button type="button" class="btn btn-danger pf-del" id="v-clear-sizes" title="${T.del}" aria-label="${T.del}">🗑</button></div>
+<div class="pf-option">
+${field(T.option, `<input value="${T.colors}" disabled>`)}
+${field(T.type, `<label class="pf-check"><input type="checkbox" id="v-square" checked> ${T.square}</label>`)}
+<div class="field"><label>${T.value}</label><div class="pf-chips" id="v-colors"></div>
+<div class="pf-add"><input id="v-color" placeholder="${T.colorEx}"><input id="v-hex" type="color" value="#000000" aria-label="${T.color}"><button type="button" class="btn" id="v-color-add">${T.add}</button></div></div>
+<button type="button" class="btn btn-danger pf-del" id="v-clear-colors" title="${T.del}" aria-label="${T.del}">🗑</button></div>
+${field(T.note, `<input name="variant_note" value="${esc(p.variant_note ?? "")}">`)}
 </div>`;
 
-	const offers = `<div id="offers">${(p.offers ?? []).map((o) => offerRow(o.label, o.quantity, o.price)).join("")}</div>
-<button type="button" class="btn" id="offer-add">+ Add offer</button>`;
+	const offers = `<div id="offers">${(p.offers ?? []).map((o) => offerRow(o.label, o.quantity, o.price, T)).join("")}</div>
+<button type="button" class="btn" id="offer-add">${T.addOffer}</button>`;
 
-	const advanced = `${field("Compare-at price", `<input name="compare_price" type="number" min="0" value="${esc(p.compare_price ?? 0)}">`)}
-${field("Status", select("active", p.active !== 0, "Active", "Hidden"))}
-${field("Free delivery", select("free_delivery", Boolean(p.free_delivery), "Yes", "No"))}`;
+	const advanced = `${field(T.compare, `<input name="compare_price" type="number" min="0" value="${esc(p.compare_price ?? 0)}">`)}
+${field(T.status, select("active", p.active !== 0, T.active, T.hidden))}
+${field(T.free, select("free_delivery", Boolean(p.free_delivery), T.yes, T.no))}`;
 
-	return `${STYLE}<div class="page-head"><h1>${p.id ? "Edit product" : "New product"}</h1><a class="btn" href="/admin/products">Back to products</a></div>
+	return `${STYLE}<div class="page-head"><h1>${p.id ? T.edit : T.new}</h1><a class="btn" href="/admin/products">${T.back}</a></div>
 <form method="post" action="${esc(url)}">
 <div class="card">
-${field("Title", `<input name="name" value="${esc(p.name ?? "")}" required maxlength="200">`)}
-${field("URL: /product/", `<input name="slug" value="${esc(p.slug ?? "")}" placeholder="auto from title">`)}
-${field(`Base price (${currency})`, `<input name="price" type="number" min="0" value="${esc(p.price ?? 0)}" required>`)}
-${field("Description", `<textarea name="description">${esc(p.description ?? "")}</textarea>`)}
+${field(T.title, `<input name="name" value="${esc(p.name ?? "")}" required maxlength="200">`)}
+<div class="pf-row">
+${field(T.url, `<input name="slug" value="${esc(p.slug ?? "")}" placeholder="${T.auto}">`)}
+${field(`${T.price} (${currency})`, `<input name="price" type="number" min="0" value="${esc(p.price ?? 0)}" required>`)}
 </div>
-${section("Images", images, true)}
-${section("Variants", variants, false, `<input type="checkbox" id="v-on" class="pf-switch" aria-label="Enable variants" ${state.enabled ? "checked" : ""}>`).replace("<details ", '<details id="v-section" ')}
-${section("Offers", offers)}
-${section("Advanced options", advanced)}
+${field(T.desc, `<textarea name="description">${esc(p.description ?? "")}</textarea>`)}
+</div>
+${section(T.images, images, true)}
+${section(T.variants, variants, false, `<input type="checkbox" id="v-on" class="pf-switch" aria-label="${T.enable}" ${state.enabled ? "checked" : ""}>`).replace("<details ", '<details id="v-section" ')}
+${section(T.offers, offers)}
+${section(T.advanced, `<div class="pf-row">${advanced}</div>`)}
 <input type="hidden" name="variants_json" id="v-json" value="${esc(JSON.stringify(state))}">
-<button class="btn btn-primary btn-block" type="submit">Save product</button>
+<button class="btn btn-primary btn-block" type="submit">${T.save}</button>
 </form>
-<template id="tpl-offer">${offerRow("", 1, 0)}</template>
+<template id="tpl-offer">${offerRow("", 1, 0, T)}</template>
 ${SCRIPT}`;
 }
