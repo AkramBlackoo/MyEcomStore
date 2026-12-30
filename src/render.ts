@@ -334,7 +334,7 @@ export function adminLayout(
 		["/admin/orders", labels.orders, "orders"],
 		["/admin/settings", labels.settings, "settings"],
 	];
-	return `<!doctype html><html lang="${esc(lang)}" dir="${dir}"><head>
+	return `<!doctype html><html lang="${esc(lang)}" dir="${dir}" translate="no"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} — ${esc(settings.store_name || tr(settings, "My Store"))} ${esc(tr(settings, "Admin"))}</title>
 <style>${CSS}</style>

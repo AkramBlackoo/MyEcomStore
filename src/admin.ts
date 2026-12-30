@@ -848,7 +848,7 @@ ${rows
 	if (path === "/admin/lang") {
 		if (method === "POST") {
 			if (!sameOrigin(request)) {
-				return unauthorized(settings);
+				return unauthorized();
 			}
 			const form = await request.formData();
 			const lang = formValue(form, "lang");
