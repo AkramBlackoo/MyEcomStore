@@ -866,8 +866,7 @@ ${rows
 			const form = await request.formData();
 			const lang = formValue(form, "lang");
 			if (["ar", "en", "fr"].includes(lang)) {
-				await setSetting(db, "store_language", lang);
-				await setSetting(db, "store_dir", lang === "ar" ? "rtl" : "ltr");
+				await setSetting(db, "admin_language", lang);
 			}
 			return redirect(formValue(form, "return") || "/admin");
 		}
@@ -948,7 +947,7 @@ ${rows
 <div class="field"><label>${esc(tr(settings, "Text direction"))}</label><select name="store_dir"><option value="ltr" ${settings.store_dir !== "rtl" ? "selected" : ""}>${esc(tr(settings, "Left to right"))}</option><option value="rtl" ${settings.store_dir === "rtl" ? "selected" : ""}>${esc(tr(settings, "Right to left (Arabic)"))}</option></select></div>
 </div>
 <div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Language (form labels)"))}</label><select name="store_language"><option value="en" ${settings.store_language === "en" || !settings.store_language ? "selected" : ""}>${esc(tr(settings, "English"))}</option><option value="fr" ${settings.store_language === "fr" ? "selected" : ""}>${esc(tr(settings, "Français"))}</option><option value="ar" ${settings.store_language === "ar" ? "selected" : ""}>${esc(tr(settings, "العربية"))}</option></select></div>
+<div class="field"><label>${esc(tr(settings, "Product page language"))}</label><select name="store_language"><option value="en" ${settings.store_language === "en" || !settings.store_language ? "selected" : ""}>${esc(tr(settings, "English"))}</option><option value="fr" ${settings.store_language === "fr" ? "selected" : ""}>${esc(tr(settings, "Français"))}</option><option value="ar" ${settings.store_language === "ar" ? "selected" : ""}>${esc(tr(settings, "العربية"))}</option></select></div>
 <div class="field"><label>${esc(tr(settings, "Theme"))}</label><select name="theme"><option value="light" ${settings.theme !== "dark" ? "selected" : ""}>${esc(tr(settings, "Light"))}</option><option value="dark" ${settings.theme === "dark" ? "selected" : ""}>${esc(tr(settings, "Dark"))}</option></select></div>
 </div>
 <div class="field-inline">

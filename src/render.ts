@@ -314,7 +314,7 @@ export function adminLayout(
 	settings: Record<string, string>,
 ): string {
 	const lang =
-		settings.store_language === "ar" ? "ar" : settings.store_language === "fr" ? "fr" : "en";
+		settings.admin_language === "ar" ? "ar" : settings.admin_language === "fr" ? "fr" : "en";
 	const dir = lang === "ar" ? "rtl" : "ltr";
 	const labels = {
 		overview: tr(settings, "Overview"),
@@ -419,8 +419,13 @@ export function orderSectionHtml(
 		ok: t(settings, "ok"),
 		orderReceived: t(settings, "orderReceived"),
 		contactSoon: t(settings, "contactSoon"),
-		commune: tr(settings, "Commune"),
-		chooseCommune: tr(settings, "Choose commune"),
+		commune: settings.store_language === "ar" ? "البلدية" : "Commune",
+		chooseCommune:
+			settings.store_language === "ar"
+				? "اختر البلدية"
+				: settings.store_language === "fr"
+					? "Choisir la commune"
+					: "Choose commune",
 		website: tr(settings, "Website"),
 		couldNotOrder: tr(settings, "Could not place order. Please try again."),
 		networkError: tr(settings, "Network error. Please try again."),
@@ -563,7 +568,7 @@ function fillCommunes2(){
  if(!commune||!wilaya)return;
  var idx=wilayas.indexOf(wilaya.value);
  var code=idx+1;
- commune.innerHTML='<option value="">'+L.chooseCommune+'</option>';
+ commune.innerHTML='';commune.add(new Option(L.chooseCommune,''));
  (communes[code]||[]).forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c;commune.appendChild(o);});
 }
 wilaya.addEventListener('change',fillCommunes2);

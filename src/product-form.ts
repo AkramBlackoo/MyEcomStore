@@ -281,7 +281,7 @@ export function productForm(
 	rawVariants: unknown = null,
 ): string {
 	const p = product ?? {};
-	const T = TEXT[settings.store_language] ?? EN;
+	const T = TEXT[settings.admin_language] ?? EN;
 	const upload = uploadButton
 		.replaceAll("Upload images", T.upload)
 		.replace("Select one or several photos from your PC or phone · JPG, PNG, WebP", T.hint);
