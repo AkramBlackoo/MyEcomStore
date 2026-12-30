@@ -464,19 +464,20 @@ export function orderSectionHtml(
 					})
 					.join("")}</div><div class="color-hint" id="f-color-hint"></div></div>`
 			: "";
-	const sizesHtml = showVariants
-		? `${
-				product.sizes.length
-					? `<div class="field"><div class="opt-title">${esc(L.size)}</div><div class="size-list">${product.sizes
-							.map(
-								(s, i) =>
-									`<label class="size-chip"><input type="radio" name="size" value="${esc(s)}" ${i === 0 ? "checked" : ""}><span>${esc(s)}</span></label>`,
-							)
-							.join("")}</div></div>`
-					: ""
-			}
+	const sizesHtml =
+		showVariants && product.sizes.length
+			? `${
+					product.sizes.length
+						? `<div class="field"><div class="opt-title">${esc(product.variants_json.optionName !== "Size" ? product.variants_json.optionName : L.size)}</div><div class="size-list">${product.sizes
+								.map(
+									(s, i) =>
+										`<label class="size-chip"><input type="radio" name="size" value="${esc(s)}" ${i === 0 ? "checked" : ""}><span>${esc(s)}</span></label>`,
+								)
+								.join("")}</div></div>`
+						: ""
+				}
 <div class="field"><label for="f-size-other">${esc(L.sizeOther)}</label><input id="f-size-other" name="size_custom" maxlength="120" placeholder="${esc(L.sizeOther)}"></div>`
-		: "";
+			: "";
 	const qtyHtml = hasOffers
 		? `<input type="hidden" id="f-qty" name="quantity" value="${offers[0].quantity}">`
 		: `<div class="field"><label for="f-qty">${esc(L.quantity)}</label><input id="f-qty" type="number" name="quantity" value="1" min="1" max="20" required></div>`;

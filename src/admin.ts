@@ -9,10 +9,10 @@ import {
 	hashPassword,
 } from "./auth";
 import { runIntegrations } from "./integrations";
+import { productForm, productOptions } from "./product-form";
 import { tr } from "./i18n";
 import type { Order } from "./integrations";
 import {
-	emptyProductVariants,
 	esc,
 	formValue,
 	getSettings,
@@ -23,18 +23,13 @@ import {
 	mapProduct,
 	money,
 	normalizeBlocks,
-	normalizeColors,
 	normalizeImages,
-	normalizeOffers,
-	normalizeProductVariants,
-	normalizeTemplate,
-	normalizeVariants,
 	parseIntSafe,
 	redirect,
 	setSetting,
 	uniqueSlug,
 } from "./lib";
-import type { Block, Page, Product, Row } from "./lib";
+import type { Block, Page, Row } from "./lib";
 import { adminLayout } from "./render";
 
 const ORDER_STATUSES = ["new", "confirmed", "shipped", "delivered", "canceled"];
@@ -297,238 +292,6 @@ function readBlocks(form: FormData): Array<Block> {
 		});
 	}
 	return out;
-}
-
-function parseIndexed(form: FormData, prefix: string): Array<Record<string, string>> {
-	const byIndex = new Map<number, Record<string, string>>();
-	for (const [key, value] of form.entries()) {
-		const match = key.match(/^([a-z]+)\[(\d+)\]\[([a-z_]+)\]$/);
-		if (!match || match[1] !== prefix || typeof value !== "string") {
-			continue;
-		}
-		const index = Number(match[2]);
-		const row = byIndex.get(index) ?? {};
-		row[match[3]] = value;
-		byIndex.set(index, row);
-	}
-	return [...byIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, row]) => row);
-}
-
-function productOptions(form: FormData): {
-	offers: Array<{ label: string; quantity: number; price: number }>;
-	colors: Array<{ label: string; data_label: string; hex: string }>;
-	sizes: Array<string>;
-	free_delivery: number;
-	template: "lf1";
-} {
-	const offers = normalizeOffers(
-		parseIndexed(form, "o").map((r) => ({
-			label: r.label ?? "",
-			quantity: r.quantity ?? "1",
-			price: r.price ?? "0",
-		})),
-	);
-	const variants = normalizeProductVariants(formValue(form, "variants_json"));
-	const colors = normalizeColors(
-		variants.colors.map((c) => ({ label: c.name, data_label: c.name, hex: c.hex })),
-	);
-	return {
-		offers,
-		colors,
-		sizes: normalizeVariants(formValue(form, "sizes")),
-		free_delivery: formValue(form, "free_delivery") === "1" ? 1 : 0,
-		template: normalizeTemplate(formValue(form, "template")),
-	};
-}
-
-function optionsScript(): string {
-	return `<script>
-(function(){
-function renumber(){
-['offers','colors'].forEach(function(kind){
-var prefix=kind==='offers'?'o':'c';
-document.querySelectorAll('#'+kind+' .opt-row, #'+kind+' .color-row').forEach(function(row,i){
-row.querySelectorAll('[data-name]').forEach(function(el){el.name=prefix+'['+i+']['+el.dataset.name+']';});
-});
-});
-}
-function colorPreview(row){
-var box=row&&row.querySelector('.color-preview');if(!box)return;
-var data=(row.querySelector('[data-name="data_label"]')||{}).value||'';
-var buyer=(row.querySelector('[data-name="label"]')||{}).value||'';
-var square=row.querySelector('[data-name="square"]');
-var picker=row.querySelector('[data-hex-picker]');
-var hex=(square&&square.checked&&picker)?picker.value:'';
-var hexField=row.querySelector('[data-name="hex"]');if(hexField)hexField.value=hex;
-box.innerHTML='';
-var chip=document.createElement('span');chip.className=hex?'color-chip color-chip-square':'color-chip';chip.style.pointerEvents='none';
-if(hex){var sw=document.createElement('span');sw.style.cssText='display:inline-block;width:46px;height:46px;border-radius:8px;border:2px solid rgba(255,255,255,.9);box-shadow:0 3px 8px rgba(0,0,0,.2),inset 0 1px 2px rgba(255,255,255,.4);background:'+hex+';vertical-align:middle';sw.title=buyer||data||'';chip.appendChild(sw);}
-else{var name=document.createElement('span');name.textContent=buyer||data||'—';chip.appendChild(name);}
-var info=document.createElement('span');info.className='small muted';info.textContent='Data: '+(data||buyer||'—')+(buyer&&data&&buyer!==data?' · Client: '+buyer:'');
-box.appendChild(chip);box.appendChild(info);
-}
-function refreshColors(){document.querySelectorAll('#colors .color-row').forEach(colorPreview);}
-var sizeInput=document.getElementById('size-input');
-var sizeData=document.getElementById('sizes-data');
-var sizeChips=document.getElementById('size-chips');
-function sizes(){return (sizeData&&sizeData.value||'').split(/[\\n,]/).map(function(s){return s.trim();}).filter(Boolean);}
-function saveSizes(list){
-var unique=[];list.forEach(function(s){if(unique.every(function(x){return x.toLowerCase()!==s.toLowerCase();}))unique.push(s);});
-if(sizeData)sizeData.value=unique.join('\\n');
-if(sizeChips){
-sizeChips.innerHTML='';
-unique.forEach(function(s,i){
-var chip=document.createElement('span');chip.className='size-chip';
-chip.appendChild(document.createTextNode(s));
-var x=document.createElement('button');x.type='button';x.textContent='×';x.dataset.sizeIndex=String(i);
-chip.appendChild(x);sizeChips.appendChild(chip);
-});
-}
-}
-function addSize(){
-if(!sizeInput)return;var v=sizeInput.value.trim();if(!v)return;
-saveSizes(sizes().concat([v]));sizeInput.value='';sizeInput.focus();
-}
-document.addEventListener('click',function(e){
-var btn=e.target.closest('[data-opt-act]');if(!btn)return;
-var kind=btn.dataset.optKind;var list=document.getElementById(kind);
-var tpl=document.getElementById('tpl-'+kind);if(!list||!tpl)return;
-if(btn.dataset.optAct==='add'){
-list.appendChild(tpl.content.cloneNode(true));renumber();refreshColors();return;
-}
-var row=btn.closest('.opt-row, .color-row');if(row){row.remove();renumber();}
-});
-document.addEventListener('click',function(e){
-var x=e.target.closest('[data-size-index]');if(!x)return;
-var list=sizes();list.splice(Number(x.dataset.sizeIndex),1);saveSizes(list);
-});
-if(sizeInput){
-sizeInput.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addSize();}});
-var addBtn=document.getElementById('size-add');if(addBtn)addBtn.addEventListener('click',addSize);
-saveSizes(sizes());
-}
-document.addEventListener('input',function(e){
-if(e.target.closest('#colors .color-row'))colorPreview(e.target.closest('.color-row'));
-});
-document.addEventListener('change',function(e){
-if(e.target.matches('[data-hex-picker]'))colorPreview(e.target.closest('.color-row'));
-else if(e.target.closest('#colors .color-row'))colorPreview(e.target.closest('.color-row'));
-});
-renumber();refreshColors();
-})();
-</script>`;
-}
-
-function productForm(
-	product: Partial<Product> | null,
-	settings: Record<string, string>,
-	url: string,
-): string {
-	const p = product ?? {};
-	const images = (p.images ?? []).join("\n");
-	const currency = settings.currency || "DZD";
-	const offers = p.offers?.length
-		? p.offers
-		: [{ label: "", quantity: 1, price: Number(p.price ?? 0) }];
-	const sizes = (p.sizes ?? p.variants ?? []).join("\n");
-	const saved = p.variants_json ?? emptyProductVariants();
-	const variants =
-		saved.values.length || saved.colors.length
-			? saved
-			: {
-					...saved,
-					values: (p.sizes ?? []).map((label, i) => ({ id: `v${i}`, label })),
-					colors: (p.colors ?? []).map((c, i) => ({
-						id: `c${i}`,
-						name: c.label,
-						hex: c.hex || "#000000",
-					})),
-				};
-	const variantsJson = JSON.stringify(variants);
-	const offerRows = offers
-		.map(
-			(o) => `<div class="opt-row">
-<div class="field"><label>${esc(tr(settings, "Text buyer sees"))}</label><input data-name="label" value="${esc(o.label)}" placeholder="${esc(tr(settings, "e.g. 1 قطعة / عرض 2 قطع"))}"></div>
-<div class="field"><label>${esc(tr(settings, "Pieces (qty)"))}</label><input data-name="quantity" type="number" min="1" max="50" step="1" value="${o.quantity}" required></div>
-<div class="field"><label>Total price (${esc(currency)})</label><input data-name="price" type="number" min="0" step="1" value="${o.price}" required></div>
-<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="offers">${esc(tr(settings, "Remove"))}</button></div>
-</div>`,
-		)
-		.join("");
-	return `<div class="page-head"><h1>${p.id ? "Edit product" : "New product"}</h1><a class="btn" href="/admin/products">${esc(tr(settings, "← Back to products"))}</a></div>
-<form method="post" action="${url}">
-<div class="card">
-<div class="field"><label for="p-name">${esc(tr(settings, "Product title *"))}</label><input id="p-name" name="name" value="${esc(p.name ?? "")}" required maxlength="200"></div>
-<div class="field-inline">
-<div class="field"><label for="p-slug">${esc(tr(settings, "URL slug"))}</label><input id="p-slug" name="slug" value="${esc(p.slug ?? "")}" placeholder="${esc(tr(settings, "auto-from-title"))}"><div class="hint">${esc(tr(settings, "Used in /product/your-slug"))}</div></div>
-<div class="field"><label for="p-price">Base price (${esc(currency)})</label><input id="p-price" name="price" type="number" min="0" step="1" value="${esc(p.price ?? 0)}" required></div>
-</div>
-<div class="field-inline">
-<div class="field"><label for="p-compare">${esc(tr(settings, "Compare-at price (optional)"))}</label><input id="p-compare" name="compare_price" type="number" min="0" step="1" value="${esc(p.compare_price ?? 0)}"></div>
-<div class="field"><label>${esc(tr(settings, "Status"))}</label><select name="active"><option value="1" ${p.active !== 0 ? "selected" : ""}>${esc(tr(settings, "Active (visible)"))}</option><option value="0" ${p.active === 0 ? "selected" : ""}>${esc(tr(settings, "Hidden"))}</option></select></div>
-</div>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Free delivery for this product?"))}</label><select name="free_delivery"><option value="0" ${p.free_delivery ? "" : "selected"}>${esc(tr(settings, "No — use wilaya delivery fees"))}</option><option value="1" ${p.free_delivery ? "selected" : ""}>${esc(tr(settings, "Yes — free delivery (0 DZD)"))}</option></select><div class="hint">${esc(tr(settings, "When enabled, shipping is free for every wilaya."))}</div></div>
-<div class="field"><label>${esc(tr(settings, "Page design template"))}</label><select name="template"><option value="lf1" selected>${esc(tr(settings, "Premium Drop — sage green hero, slate features, coral CTA"))}</option></select><div class="hint">${esc(tr(settings, "Choose the look for this product page. Content stays the same."))}</div></div>
-</div>
-<div class="field"><label for="p-desc">${esc(tr(settings, "Description / offer explanation"))}</label><textarea id="p-desc" name="description">${esc(p.description ?? "")}</textarea>
-<div class="hint">${esc(tr(settings, "Write anything in Arabic or French, e.g. what is included in each offer."))}</div></div>
-<div class="field"><label>${esc(tr(settings, "Product images (upload from your device)"))}</label>
-<input type="hidden" name="images" data-url data-images-input value="${esc(images)}">
-<div class="image-manager" data-image-manager>
-<div class="image-grid" data-image-grid></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">${uploadControl(settings, "Upload images")}<span class="small muted">${esc(tr(settings, "Pick several photos. You can delete any image before or after saving."))}</span></div>
-</div>
-</div>
-<div class="card"><h2>${esc(tr(settings, "1. Offers / packages (quantity + price)"))}</h2>
-<p class="muted small">${tr(settings, "Each row is one choice the buyer sees. Put the <strong>pieces quantity</strong> and the <strong>total price</strong> for that offer — for example: 1 piece / 4000, 2 pieces / 5000. When the buyer picks an offer, the order is saved with that exact quantity and price. Write the buyer-facing text in Arabic if you want.")}</p>
-<div id="offers">${offerRows}</div>
-<button type="button" class="btn" data-opt-act="add" data-opt-kind="offers">${esc(tr(settings, "+ Add another offer"))}</button>
-</div>
-</h2>
-<p class="muted small">${esc(tr(settings, 'Define one main option (e.g. "Size", "Look", "Cut") with values (S, M, L, 42). Add shared colors once — they appear on every value. Toggle "Color availability depends on [option]" to cross out unavailable color/value pairs.'))}</p>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Option name"))}</label><input id="v-option-name" placeholder="${esc(tr(settings, "Size"))}" value="Size"></div>
-<div class="field"><label><input type="checkbox" id="v-depends"> ${esc(tr(settings, "Color availability depends on this option"))}</label>
-<div class="hint">${esc(tr(settings, "When off, every color is available in every value. When on, deselect colors per value."))}</div></div>
-</div>
-<div class="field"><label>${esc(tr(settings, "Shared colors (added once, appear on every value)"))}</label>
-<div id="v-colors" class="color-list"></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<input id="v-color-name" placeholder="${esc(tr(settings, "Color name (e.g. Black)"))}" style="flex:1;min-width:120px">
-<input type="color" id="v-color-hex" value="#000000" style="padding:2px;height:36px;width:56px">
-<button type="button" class="btn" id="v-color-add">${esc(tr(settings, "+ Add color"))}</button>
-</div></div>
-<div class="field"><label>${esc(tr(settings, "Values"))}</label>
-<div id="v-values"></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap">
-<input id="v-value-label" placeholder="${esc(tr(settings, "New value, e.g. M"))}" style="flex:1;min-width:120px">
-<button type="button" class="btn" id="v-value-add">${esc(tr(settings, "+ Add value"))}</button>
-</div></div>
-<input type="hidden" name="variants_json" id="v-json" value="${esc(variantsJson)}">
-<input type="hidden" name="sizes" id="sizes-data" value="${esc(sizes)}">
-<input type="hidden" name="colors" id="colors-data" value="">
-<div class="hint">${esc(tr(settings, "Legacy size/color fields are kept in sync automatically."))}</div>
-<div class="field"><label>${esc(tr(settings, "Size guide / variant note (optional)"))}</label><input name="variant_note" value="${esc(p.variant_note ?? "")}" placeholder="${esc(tr(settings, "e.g. S: 50-60 kg, M: 60-70 kg, L: 70-80 kg"))}">
-<div class="hint">${esc(tr(settings, "Shown under the selectors in the order form."))}</div></div>
-<button class="btn btn-primary" type="submit">${esc(tr(settings, "Save product"))}</button>
-</div>
-</form>
-<template id="tpl-offers"><div class="opt-row">
-<div class="field"><label>${esc(tr(settings, "Text buyer sees"))}</label><input data-name="label" placeholder="${esc(tr(settings, "e.g. عرض 2 قطع"))}"></div>
-<div class="field"><label>${esc(tr(settings, "Pieces (qty)"))}</label><input data-name="quantity" type="number" min="1" max="50" step="1" value="1" required></div>
-<div class="field"><label>Total price (${esc(currency)})</label><input data-name="price" type="number" min="0" step="1" value="0" required></div>
-<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="offers">${esc(tr(settings, "Remove"))}</button></div>
-</div></template>
-<template id="tpl-colors"><div class="color-row">
-<div class="field"><label>${esc(tr(settings, "Your data name"))}</label><input data-name="data_label" placeholder="${esc(tr(settings, "red"))}"></div>
-<div class="field"><label>${esc(tr(settings, "Buyer sees"))}</label><input data-name="label" placeholder="أحمر"></div>
-<div class="field"><label>${esc(tr(settings, "Show a square?"))}</label><div style="display:flex;align-items:center;gap:8px;min-height:40px"><input type="checkbox" data-name="square" value="1" onchange="var i=this.closest('.color-row').querySelector('[data-hex-picker]');i.disabled=!this.checked;"> <input type="color" value="#000000" data-hex-picker disabled style="padding:2px;height:36px;width:56px"></div></div>
-<div class="field"><button type="button" class="btn btn-sm btn-danger" data-opt-act="remove" data-opt-kind="colors" style="align-self:end">${esc(tr(settings, "Remove"))}</button></div>
-<input type="hidden" data-name="hex" value="">
-<div class="color-preview"></div>
-</div></template>
-${optionsScript()}${variantsScript(settings)}${uploadScript()}`;
 }
 
 function pageForm(
@@ -811,7 +574,12 @@ ${rows
 		return html(
 			adminLayout(
 				"New product",
-				productForm(null, settings, "/admin/products"),
+				productForm(
+					null,
+					settings,
+					"/admin/products",
+					uploadControl(settings, "Upload images", true),
+				) + uploadScript(),
 				"products",
 				settings,
 			),
@@ -831,7 +599,13 @@ ${rows
 		return html(
 			adminLayout(
 				"Edit product",
-				productForm(p, settings, `/admin/products/${p.id}`),
+				productForm(
+					p,
+					settings,
+					`/admin/products/${p.id}`,
+					uploadControl(settings, "Upload images", true),
+					row.variants_json,
+				) + uploadScript(),
 				"products",
 				settings,
 			),
@@ -1280,174 +1054,4 @@ h1{font-size:24px;margin:0 0 8px}.muted{color:var(--muted)}.card{background:var(
 .btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 16px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
 .btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}.btn-block{width:100%;padding:13px;font-size:16px}
 .alert{padding:12px 14px;border-radius:9px;margin-bottom:16px}.alert-error{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}.alert-ok{background:#ecfdf3;color:#027a48;border:1px solid #abefc6}`;
-}
-
-function variantsScript(settings: Record<string, string>): string {
-	return `<script>
-(function(){
-var L = ${JSON.stringify({ remove: tr(settings, "Remove"), noColors: tr(settings, "No colors yet.") })};
-var state = { optionName: "Size", values: [], colors: [], colorDependsOnValue: false, unavailable: {} };
-function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
-function load(){
-  try {
-    var raw = document.getElementById('v-json').value;
-    if(raw && raw.trim() && raw.trim()!=='null'){
-      var p = JSON.parse(raw);
-      state.optionName = p.optionName || "Size";
-      state.values = Array.isArray(p.values) ? p.values : [];
-      state.colors = Array.isArray(p.colors) ? p.colors : [];
-      state.colorDependsOnValue = !!p.colorDependsOnValue;
-      state.unavailable = (p.unavailable && typeof p.unavailable==='object') ? p.unavailable : {};
-    }
-  } catch(e){}
-  var nameInput = document.getElementById('v-option-name');
-  if(nameInput) nameInput.value = state.optionName;
-  var dep = document.getElementById('v-depends');
-  if(dep) dep.checked = state.colorDependsOnValue;
-}
-function save(){
-  var nameInput = document.getElementById('v-option-name');
-  if(nameInput) state.optionName = nameInput.value.trim() || 'Size';
-  var dep = document.getElementById('v-depends');
-  state.colorDependsOnValue = dep ? dep.checked : false;
-  document.getElementById('v-json').value = JSON.stringify(state);
-  var sizesData = document.getElementById('sizes-data');
-  if(sizesData) sizesData.value = state.values.map(function(v){return v.label;}).join('\\n');
-  render();
-}
-function renderColors(){
-  var box = document.getElementById('v-colors');
-  if(!box) return;
-  box.innerHTML = state.colors.map(function(c,i){
-    return '<span class="color-chip color-chip-square" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card)">' +
-      '<span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:'+esc(c.hex)+';border:1px solid rgba(0,0,0,.2)"></span>' +
-      '<span>'+esc(c.name)+'</span>' +
-      '<button type="button" class="btn btn-sm btn-danger" data-v-color-remove="'+i+'" style="padding:2px 6px">x</button>' +
-      '</span>';
-  }).join(' ');
-}
-function renderValues(){
-  var box = document.getElementById('v-values');
-  if(!box) return;
-  box.innerHTML = state.values.map(function(v,i){
-    var unav = state.unavailable[v.id] || [];
-    var colorChips = state.colors.map(function(c){
-      var isUnav = state.colorDependsOnValue && unav.includes(c.id);
-      return '<label style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:2px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px;'+(isUnav?'opacity:.5;text-decoration:line-through;color:#dc2626':'')+'">' +
-        '<input type="checkbox" data-v-toggle="'+v.id+':'+c.id+'" '+(isUnav?'':'checked')+' '+(state.colorDependsOnValue?'':'disabled')+'>' +
-        '<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:'+esc(c.hex)+';border:1px solid rgba(0,0,0,.2)"></span>' +
-        esc(c.name) +
-        '</label>';
-    }).join(' ');
-    return '<div class="card" style="padding:12px;margin-bottom:8px">' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">' +
-      '<strong>'+esc(v.label)+'</strong>' +
-      '<button type="button" class="btn btn-sm btn-danger" data-v-value-remove="'+i+'">'+esc(L.remove)+'</button>' +
-      '</div>' +
-      (state.colors.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">'+colorChips+'</div>' : '<span class="muted small">'+esc(L.noColors)+'</span>') +
-      '</div>';
-  }).join('');
-}
-function render(){
-  var nameInput = document.getElementById('v-option-name');
-  if(nameInput) state.optionName = nameInput.value.trim() || 'Size';
-  var dep = document.getElementById('v-depends');
-  if(dep) state.colorDependsOnValue = dep.checked;
-  renderColors();
-  renderValues();
-}
-document.addEventListener('click', function(e){
-  var addColor = e.target.closest('#v-color-add');
-  if(addColor){
-    var name = document.getElementById('v-color-name').value.trim();
-    if(!name) return;
-    var hex = document.getElementById('v-color-hex').value;
-    var id = 'c'+Date.now();
-    state.colors.push({id:id, name:name, hex:hex});
-    document.getElementById('v-color-name').value='';
-    save();
-    return;
-  }
-  var addValue = e.target.closest('#v-value-add');
-  if(addValue){
-    var label = document.getElementById('v-value-label').value.trim();
-    if(!label) return;
-    var id = 'v'+Date.now();
-    state.values.push({id:id, label:label});
-    state.unavailable[id] = [];
-    document.getElementById('v-value-label').value='';
-    save();
-    return;
-  }
-  var removeColor = e.target.closest('[data-v-color-remove]');
-  if(removeColor){
-    var idx = Number(removeColor.dataset.vColorRemove);
-    var removed = state.colors.splice(idx,1)[0];
-    if(removed){
-      for(var k in state.unavailable){
-        state.unavailable[k] = (state.unavailable[k]||[]).filter(function(x){return x!==removed.id;});
-      }
-    }
-    save();
-    return;
-  }
-  var removeValue = e.target.closest('[data-v-value-remove]');
-  if(removeValue){
-    var idx = Number(removeValue.dataset.vValueRemove);
-    var removed = state.values.splice(idx,1)[0];
-    if(removed) delete state.unavailable[removed.id];
-    save();
-    return;
-  }
-  var toggle = e.target.closest('[data-v-toggle]');
-  if(toggle){
-    var parts = toggle.dataset.vToggle.split(':');
-    var vid = parts[0], cid = parts[1];
-    if(!state.unavailable[vid]) state.unavailable[vid]=[];
-    var i = state.unavailable[vid].indexOf(cid);
-    if(toggle.checked){
-      if(i>=0) state.unavailable[vid].splice(i,1);
-    } else {
-      if(i<0) state.unavailable[vid].push(cid);
-    }
-    save();
-    return;
-  }
-});
-document.addEventListener('input', function(e){
-  if(e.target && (e.target.id==='v-option-name' || e.target.id==='v-depends')){
-    save();
-  }
-});
-document.addEventListener('keydown', function(e){
-  if(e.key === 'Enter'){
-    if(e.target && e.target.id === 'v-color-name'){
-      e.preventDefault();
-      document.getElementById('v-color-add').click();
-      return;
-    }
-    if(e.target && e.target.id === 'v-value-label'){
-      e.preventDefault();
-      document.getElementById('v-value-add').click();
-      return;
-    }
-    if(e.target && e.target.id === 'v-option-name'){
-      e.preventDefault();
-      save();
-      return;
-    }
-  }
-});
-// Save latest state right before the form is submitted
-var form = document.getElementById('v-json').form;
-if(form){
-  form.addEventListener('submit', function(){
-    save();
-  });
-}
-load();
-render();
-save();
-})();
-</script>`;
 }
