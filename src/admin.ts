@@ -11,6 +11,7 @@ import {
 import { runIntegrations } from "./integrations";
 import type { Order } from "./integrations";
 import {
+	emptyProductVariants,
 	esc,
 	formValue,
 	getSettings,
@@ -24,6 +25,7 @@ import {
 	normalizeColors,
 	normalizeImages,
 	normalizeOffers,
+	normalizeProductVariants,
 	normalizeTemplate,
 	normalizeVariants,
 	parseIntSafe,
@@ -316,12 +318,9 @@ function productOptions(form: FormData): {
 			price: r.price ?? "0",
 		})),
 	);
+	const variants = normalizeProductVariants(formValue(form, "variants_json"));
 	const colors = normalizeColors(
-		parseIndexed(form, "c").map((r) => ({
-			label: r.label || r.data_label || "",
-			data_label: r.data_label || r.label || "",
-			hex: r.square ? (r.hex ?? "") : "",
-		})),
+		variants.colors.map((c) => ({ label: c.name, data_label: c.name, hex: c.hex })),
 	);
 	return {
 		offers,
@@ -422,7 +421,20 @@ function productForm(
 		? p.offers
 		: [{ label: "", quantity: 1, price: Number(p.price ?? 0) }];
 	const sizes = (p.sizes ?? p.variants ?? []).join("\n");
-	const variantsJson = p.variants_json ? JSON.stringify(p.variants_json) : "null";
+	const saved = p.variants_json ?? emptyProductVariants();
+	const variants =
+		saved.values.length || saved.colors.length
+			? saved
+			: {
+					...saved,
+					values: (p.sizes ?? []).map((label, i) => ({ id: `v${i}`, label })),
+					colors: (p.colors ?? []).map((c, i) => ({
+						id: `c${i}`,
+						name: c.label,
+						hex: c.hex || "#000000",
+					})),
+				};
+	const variantsJson = JSON.stringify(variants);
 	const offerRows = offers
 		.map(
 			(o) => `<div class="opt-row">
@@ -1402,7 +1414,7 @@ document.addEventListener('keydown', function(e){
   }
 });
 // Save latest state right before the form is submitted
-var form = document.querySelector('form[method="post"]');
+var form = document.getElementById('v-json').form;
 if(form){
   form.addEventListener('submit', function(){
     save();

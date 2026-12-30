@@ -334,10 +334,8 @@ export function normalizeProductVariants(value: unknown): ProductVariants {
 	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
 		return base;
 	}
-	if (!isJsonRecord(raw)) {
-		return base;
-	}
-	const obj = raw;
+	// oxlint-disable-next-line quality/no-unsafe-dictionary-type, typescript/no-unsafe-type-assertion
+	const obj = raw as Record<string, unknown>;
 	const out: ProductVariants = {
 		optionName:
 			typeof obj.optionName === "string" && obj.optionName.trim() ? obj.optionName.trim() : "Size",
@@ -390,7 +388,8 @@ export function normalizeProductVariants(value: unknown): ProductVariants {
 		}
 	}
 	if (obj.unavailable && typeof obj.unavailable === "object" && !Array.isArray(obj.unavailable)) {
-		const unav = obj.unavailable as JsonRecord;
+		// oxlint-disable-next-line quality/no-unsafe-dictionary-type, typescript/no-unsafe-type-assertion
+		const unav = obj.unavailable as Record<string, unknown>;
 		for (const [key, val] of Object.entries(unav)) {
 			if (Array.isArray(val)) {
 				out.unavailable[key] = val
