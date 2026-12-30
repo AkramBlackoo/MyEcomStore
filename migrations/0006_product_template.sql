@@ -1,0 +1,1 @@
+﻿ALTER TABLE products ADD COLUMN template TEXT NOT NULL DEFAULT 'dark';

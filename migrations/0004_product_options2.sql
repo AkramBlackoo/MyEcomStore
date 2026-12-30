@@ -1,0 +1,1 @@
+﻿ALTER TABLE products ADD COLUMN free_delivery INTEGER NOT NULL DEFAULT 0;
