@@ -11,6 +11,7 @@ import {
 import { runIntegrations } from "./integrations";
 import { productForm, productOptions } from "./product-form";
 import { tr } from "./i18n";
+import { handleSettings } from "./settings-page";
 import type { Order } from "./integrations";
 import {
 	esc,
@@ -338,20 +339,6 @@ ${blockTemplate(settings, "video", "Video", `<div class="field"><label>${esc(tr(
 ${blockTemplate(settings, "button", "Button", `<div class="field"><label>${esc(tr(settings, "Button text"))}</label><input data-name="label" placeholder="${esc(tr(settings, "Order now"))}"></div><div class="field"><label>${esc(tr(settings, "Button link"))}</label><input data-name="url" value="#order"></div>`)}
 ${blockTemplate(settings, "order", "Order form", `<div class="field"><label>${esc(tr(settings, "Order form heading"))}</label><input data-name="heading" value="Order now"></div><div class="field"><label><input type="checkbox" data-name="show_variants" value="1" checked> ${esc(tr(settings, "Show product variants"))}</label></div>`)}
 ${builderScript()}${uploadScript()}`;
-}
-
-function appsScriptCode(): string {
-	return `function doPost(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["Order Code","Date","Product","Variant","Qty","Name","Phone","Wilaya","Address","Notes","Unit Price","Delivery","Total","Currency","Status"]);
-  }
-  var d = JSON.parse(e.postData.contents);
-  sheet.appendRow([d.order_code, d.created_at, d.product, d.variant, d.quantity,
-    d.customer_name, d.phone, d.wilaya, d.address, d.notes,
-    d.unit_price, d.delivery_fee, d.total_price, d.currency, d.status]);
-  return ContentService.createTextOutput("ok");
-}`;
 }
 
 export async function handleAdmin(
@@ -875,129 +862,7 @@ ${rows
 
 	// Settings
 	if (path === "/admin/settings") {
-		if (method === "POST") {
-			if (!sameOrigin(request)) {
-				return unauthorized(settings);
-			}
-			const form = await request.formData();
-			const keys = [
-				"store_name",
-				"currency",
-				"default_delivery_fee",
-				"store_dir",
-				"store_language",
-				"theme",
-				"accent_color",
-				"logo_url",
-				"delivery_fees",
-				"contact_url",
-				"contact_label",
-				"social_links",
-				"footer_text",
-				"pixel_id",
-				"extra_pixel_ids",
-				"capi_token",
-				"tiktok_pixel_id",
-				"tiktok_access_token",
-				"sheets_webhook",
-				"cloudinary_cloud_name",
-				"cloudinary_upload_preset",
-			];
-			for (const k of keys) {
-				let v = formValue(form, k);
-				if (k === "store_dir" && v !== "rtl") {
-					v = "ltr";
-				}
-				if (k === "store_language" && !["ar", "en", "fr"].includes(v)) {
-					v = "en";
-				}
-				if (k === "theme" && v !== "dark") {
-					v = "light";
-				}
-				if (k === "accent_color" && !/^#[0-9a-fA-F]{6}$/.test(v)) {
-					v = "";
-				}
-				if (k === "currency") {
-					v = v.toUpperCase().slice(0, 8) || "DZD";
-				}
-				if (k === "delivery_fees") {
-					v = v.slice(0, 4000);
-				}
-				await setSetting(db, k, v);
-			}
-			const newPass = formValue(form, "new_password");
-			if (newPass) {
-				if (newPass.length < 8) {
-					return redirect("/admin/settings?err=Password%20must%20be%20at%20least%208%20characters");
-				}
-				await setSetting(db, "admin_password_hash", await hashPassword(newPass));
-			}
-			return redirect("/admin/settings?msg=Settings%20saved");
-		}
-		const v = (k: string) => esc(settings[k] ?? "");
-		const body = `${flash(url.searchParams, settings)}
-<div class="page-head"><h1>${esc(tr(settings, "Settings"))}</h1></div>
-<div class="card"><h2>${esc(tr(settings, "Store"))}</h2><form method="post" action="/admin/settings">
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Store name"))}</label><input name="store_name" value="${v("store_name")}"></div>
-<div class="field"><label>${esc(tr(settings, "Currency"))}</label><input name="currency" value="${v("currency")}" placeholder="${esc(tr(settings, "DZD"))}"></div>
-</div>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Default delivery fee (DZD)"))}</label><input name="default_delivery_fee" type="number" min="0" value="${v("default_delivery_fee")}"></div>
-<div class="field"><label>${esc(tr(settings, "Text direction"))}</label><select name="store_dir"><option value="ltr" ${settings.store_dir !== "rtl" ? "selected" : ""}>${esc(tr(settings, "Left to right"))}</option><option value="rtl" ${settings.store_dir === "rtl" ? "selected" : ""}>${esc(tr(settings, "Right to left (Arabic)"))}</option></select></div>
-</div>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Product page language"))}</label><select name="store_language"><option value="en" ${settings.store_language === "en" || !settings.store_language ? "selected" : ""}>${esc(tr(settings, "English"))}</option><option value="fr" ${settings.store_language === "fr" ? "selected" : ""}>${esc(tr(settings, "Français"))}</option><option value="ar" ${settings.store_language === "ar" ? "selected" : ""}>${esc(tr(settings, "العربية"))}</option></select></div>
-<div class="field"><label>${esc(tr(settings, "Theme"))}</label><select name="theme"><option value="light" ${settings.theme !== "dark" ? "selected" : ""}>${esc(tr(settings, "Light"))}</option><option value="dark" ${settings.theme === "dark" ? "selected" : ""}>${esc(tr(settings, "Dark"))}</option></select></div>
-</div>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Accent color (optional)"))}</label><input name="accent_color" value="${v("accent_color")}" placeholder="${esc(tr(settings, "#dc2626"))}"></div>
-<div class="field"><label>${esc(tr(settings, "Logo image URL (optional)"))}</label><input name="logo_url" value="${v("logo_url")}" placeholder="${esc(tr(settings, "https://..."))}"></div>
-</div>
-<div class="field"><label>${esc(tr(settings, "Wilaya-specific delivery fees (optional)"))}</label><textarea name="delivery_fees" style="min-height:90px" placeholder="${esc(tr(settings, "Alger=400\nOran=500\nConstantine=600"))}">${v("delivery_fees")}</textarea>
-<div class="hint">${esc(tr(settings, "One per line: Wilaya name = fee in DZD. Any wilaya not listed uses the default delivery fee. The order form total updates automatically."))}</div></div>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "WhatsApp / contact URL (optional)"))}</label><input name="contact_url" value="${v("contact_url")}" placeholder="${esc(tr(settings, "https://wa.me/213..."))}"></div>
-<div class="field"><label>${esc(tr(settings, "Contact button label"))}</label><input name="contact_label" value="${v("contact_label")}" placeholder="${esc(tr(settings, "Chat with us"))}"></div>
-</div>
-<div class="field"><label>${esc(tr(settings, "Social links (optional, one per line)"))}</label><textarea name="social_links" style="min-height:70px" placeholder="${esc(tr(settings, "Facebook=https://facebook.com/...\nInstagram=https://instagram.com/..."))}">${v("social_links")}</textarea></div>
-<div class="field"><label>${esc(tr(settings, "Footer text (optional)"))}</label><input name="footer_text" value="${v("footer_text")}" placeholder="${esc(tr(settings, "Your store name"))}"></div>
-<h2 style="margin-top:22px">${esc(tr(settings, "Images — Cloudinary"))}</h2>
-<p class="muted small">${tr(settings, 'Create an <strong>Unsigned upload preset</strong> in Cloudinary → Settings → Upload → Upload presets → Add upload preset → Signing Mode: Unsigned. Then fill these two fields to enable the "Upload image" buttons.')}</p>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Cloud name"))}</label><input name="cloudinary_cloud_name" value="${v("cloudinary_cloud_name")}" placeholder="${esc(tr(settings, "e.g. my-cloud"))}"></div>
-<div class="field"><label>${esc(tr(settings, "Unsigned upload preset"))}</label><input name="cloudinary_upload_preset" value="${v("cloudinary_upload_preset")}" placeholder="${esc(tr(settings, "e.g. ml_default"))}"></div>
-</div>
-<h2 style="margin-top:22px">${esc(tr(settings, "Facebook Pixel + Conversions API"))}</h2>
-<p class="muted small">${tr(settings, "Pixel ID goes in the browser, Conversions API token sends purchases from the server with the same event ID so purchases aren't double-counted. Create a System User token in Meta Business Suite with <code>ads_management</code> permission.")}</p>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "Facebook Pixel ID"))}</label><input name="pixel_id" value="${v("pixel_id")}" placeholder="${esc(tr(settings, "Numeric ID"))}"></div>
-<div class="field"><label>${esc(tr(settings, "Conversions API access token"))}</label><input name="capi_token" type="password" value="${v("capi_token")}" placeholder="${esc(tr(settings, "EAA..."))}"></div>
-</div>
-<div class="field"><label>${esc(tr(settings, "Extra Facebook Pixel IDs (optional, comma-separated)"))}</label><input name="extra_pixel_ids" value="${v("extra_pixel_ids")}" placeholder="${esc(tr(settings, "123456789, 987654321"))}"></div>
-<div class="field-inline">
-<div class="field"><label>${esc(tr(settings, "TikTok Pixel ID (optional)"))}</label><input name="tiktok_pixel_id" value="${v("tiktok_pixel_id")}" placeholder="${esc(tr(settings, "e.g. CXXXXXXXXXXXXXXXXXXX"))}"></div>
-<div class="field"><label>${esc(tr(settings, "TikTok Events API access token (optional)"))}</label><input name="tiktok_access_token" type="password" value="${v("tiktok_access_token")}" placeholder="${esc(tr(settings, "Access token"))}"></div>
-</div>
-<h2 style="margin-top:22px">${esc(tr(settings, "Google Sheets"))}</h2>
-<p class="muted small">${esc(tr(settings, "Paste a Google Apps Script Web App URL here. Each new order is added as a row. Setup instructions are below the form."))}</p>
-<div class="field"><label>${esc(tr(settings, "Google Sheets Web App URL"))}</label><input name="sheets_webhook" value="${v("sheets_webhook")}" placeholder="${esc(tr(settings, "https://script.google.com/macros/s/.../exec"))}"></div>
-<h2 style="margin-top:22px">${esc(tr(settings, "Dashboard password"))}</h2>
-<div class="field"><label>${esc(tr(settings, "New password (leave blank to keep current)"))}</label><input name="new_password" type="password" minlength="8" autocomplete="new-password"></div>
-<button class="btn btn-primary" type="submit">${esc(tr(settings, "Save settings"))}</button></form></div>
-<div class="card"><h2>${esc(tr(settings, "How to connect Google Sheets"))}</h2>
-<ol style="padding-left:20px;margin:0">
-<li>${esc(tr(settings, "Open a blank Google Sheet (sheets.google.com)."))}</li>
-<li>${tr(settings, "Click <strong>Extensions → Apps Script</strong>.")}</li>
-<li>${esc(tr(settings, "Delete everything in the editor and paste this code:"))}</li>
-</ol>
-<div class="code-box" style="margin:12px 0">${esc(appsScriptCode())}</div>
-<ol start="4" style="padding-left:20px;margin:0">
-<li>${tr(settings, 'Click <strong>Deploy → New deployment</strong> → click the gear next to "Select type" → choose <strong>Web app</strong>.')}</li>
-<li>${tr(settings, 'Set "Execute as" to <strong>Me</strong> and "Who has access" to <strong>Anyone</strong>, then click <strong>Deploy</strong> and authorize.')}</li>
-<li>${tr(settings, "Copy the <strong>Web app URL</strong> and paste it into the field above, then click Save settings.")}</li>
-</ol></div>`;
-		return html(adminLayout("Settings", body, "settings", settings));
+		return handleSettings(request, db, url, settings);
 	}
 
 	return new Response("Not found", { status: 404 });
