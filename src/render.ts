@@ -12,6 +12,7 @@ import {
 import type { Block, Product } from "./lib";
 import { COMMUNES } from "./communes";
 import { tr } from "./i18n";
+import { optionsHtml } from "./variant-store";
 
 export const CSS = `
 :root{--bg:#f6f7fb;--card:#fff;--ink:#141824;--muted:#667085;--line:#e4e7ec;--brand:#2257e8;--brand2:#1740b8;--ok:#0e9f6e;--warn:#d97706;--danger:#dc2626;--radius:12px;--shadow:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.04)}
@@ -458,7 +459,7 @@ export function orderSectionHtml(
 		: `<input type="hidden" name="variant" value="">`;
 	const colorsHtml =
 		showVariants && product.colors.length
-			? `<div class="field"><div class="opt-title">${esc(L.colors)}</div><div class="color-list">${product.colors
+			? `<div class="field"><div class="opt-title">${esc(product.variants_json.colorName || L.colors)}</div><div class="color-list">${product.colors
 					.map((c, i) => {
 						const isSquare = Boolean(c.hex);
 						const label = c.label || c.data_label || c.hex;
@@ -469,20 +470,7 @@ export function orderSectionHtml(
 					})
 					.join("")}</div><div class="color-hint" id="f-color-hint"></div></div>`
 			: "";
-	const sizesHtml =
-		showVariants && product.sizes.length
-			? `${
-					product.sizes.length
-						? `<div class="field"><div class="opt-title">${esc(product.variants_json.optionName !== "Size" ? product.variants_json.optionName : L.size)}</div><div class="size-list">${product.sizes
-								.map(
-									(s, i) =>
-										`<label class="size-chip"><input type="radio" name="size" value="${esc(s)}" ${i === 0 ? "checked" : ""}><span>${esc(s)}</span></label>`,
-								)
-								.join("")}</div></div>`
-						: ""
-				}
-<div class="field"><label for="f-size-other">${esc(L.sizeOther)}</label><input id="f-size-other" name="size_custom" maxlength="120" placeholder="${esc(L.sizeOther)}"></div>`
-			: "";
+	const sizesHtml = showVariants ? optionsHtml(product, L) : "";
 	const qtyHtml = hasOffers
 		? `<input type="hidden" id="f-qty" name="quantity" value="${offers[0].quantity}">`
 		: `<div class="field"><label for="f-qty">${esc(L.quantity)}</label><input id="f-qty" type="number" name="quantity" value="1" min="1" max="20" required></div>`;

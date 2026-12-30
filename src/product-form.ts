@@ -7,6 +7,9 @@ type VariantState = {
 	optionName: string;
 	values: Array<{ id: string; label: string }>;
 	colors: Array<ColorValue>;
+	colorName?: string;
+	extra?: Array<{ name: string; values: Array<{ id: string; label: string }> }>;
+	unavailable?: Record<string, Array<string>>;
 };
 
 const EN = {
@@ -142,6 +145,11 @@ const TEXT: Record<string, typeof EN> = {
 	},
 };
 
+const TEXT_AVAIL: Record<string, [string, string]> = {
+	fr: ["+ Ajouter une variante", "Couleurs disponibles par valeur"],
+	ar: ["+ إضافة متغير", "الألوان المتوفرة لكل قيمة"],
+};
+
 function parseState(raw: unknown): Partial<VariantState> {
 	try {
 		const v: unknown = JSON.parse(String(raw ?? "null"));
@@ -203,6 +211,9 @@ function initialState(p: Partial<Product>, raw: unknown): VariantState {
 		optionName: saved.optionName && saved.optionName !== "Size" ? saved.optionName : "",
 		values,
 		colors,
+		colorName: saved.colorName,
+		extra: saved.extra,
+		unavailable: saved.unavailable,
 	};
 }
 
@@ -237,38 +248,78 @@ const STYLE = `<style>
 .pf-section .image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
 .pf-section .image-card,.pf-section .image-card img{width:100%;height:auto;aspect-ratio:1}
 .pf-section .image-card:first-child{grid-column:span 2;grid-row:span 2}
+.pf-in{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.pf-swatch{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid #999}
+.pf-add input[type=color]{width:56px;height:42px}.pf-add{flex-wrap:wrap}.pf-add .pf-in{width:auto}
+.pf-avail{grid-column:1/-1}.pf-availrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.pf-toggle{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border:2px solid var(--brand);border-radius:8px;background:none;color:inherit;cursor:pointer}
+.pf-toggle.pf-off{border-color:var(--line);opacity:.45;text-decoration:line-through}
+.pf-add .pf-check input{flex:0;width:auto}
 </style>`;
 
 const SCRIPT = `<script>
 (function(){
-var json=document.getElementById('v-json'), state=JSON.parse(json.value);
-var $=function(id){return document.getElementById(id);};
-function chip(text,hex,list,i){
-var el=document.createElement('span');el.className='pf-chip';
-if(hex){var s=document.createElement('span');s.style.cssText='width:18px;height:18px;border-radius:4px;border:1px solid #999;background:'+hex;el.appendChild(s);}
-el.appendChild(document.createTextNode(text));
-var x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label',text+' ×');
-x.onclick=function(){list.splice(i,1);draw();};el.appendChild(x);return el;
+var json=document.getElementById('v-json'),data=JSON.parse(json.value),box=document.getElementById('v-options'),on=document.getElementById('v-on'),T=JSON.parse(box.dataset.t),n=0;
+function uid(p){n++;return p+Date.now()+'_'+n;}
+var opts=[];
+function sizeOpt(name,values){opts.push({name:name,type:'radio',values:values.map(function(v){return {id:v.id,label:v.label,off:(data.unavailable||{})[v.id]||[]};})});}
+if((data.values||[]).length)sizeOpt(data.optionName||'',data.values);
+(data.extra||[]).forEach(function(o){sizeOpt(o.name,o.values);});
+if((data.colors||[]).length)opts.push({name:data.colorName||'',type:'color',values:data.colors.slice()});
+function colorOpt(){return opts.filter(function(o){return o.type==='color';})[0];}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}
+function button(cls,text,fn){var b=el('button',cls,text);b.type='button';b.onclick=fn;return b;}
+function swatch(hex){var s=el('span','pf-swatch');if(hex)s.style.background=hex;else s.hidden=true;return s;}
+function save(){
+var radios=opts.filter(function(o){return o.type==='radio'&&o.values.length;}),c=colorOpt(),off={};
+radios.forEach(function(o){o.values.forEach(function(v){if(v.off.length)off[v.id]=v.off;});});
+var clean=function(o){return o.values.map(function(v){return {id:v.id,label:v.label};});};
+json.value=JSON.stringify({enabled:on.checked,optionName:radios[0]?radios[0].name:'',values:radios[0]?clean(radios[0]):[],
+extra:radios.slice(1).map(function(o){return {name:o.name,values:clean(o)};}),
+colorName:c?c.name:'',colors:c?c.values:[],colorDependsOnValue:Object.keys(off).length>0,unavailable:off});
 }
 function draw(){
-$('v-values').replaceChildren.apply($('v-values'),state.values.map(function(v,i){return chip(v.label,'',state.values,i);}));
-$('v-colors').replaceChildren.apply($('v-colors'),state.colors.map(function(c,i){return chip(c.name,c.hex,state.colors,i);}));
-state.enabled=$('v-on').checked;state.optionName=$('v-name').value.trim();
-$('v-fields').hidden=!state.enabled;
-json.value=JSON.stringify(state);
+document.getElementById('v-fields').hidden=!on.checked;
+box.replaceChildren();
+var colors=colorOpt()?colorOpt().values:[];
+opts.forEach(function(o,i){
+var card=el('div','pf-option'),name=el('input','pf-in'),type=el('select','pf-in'),mid=el('div'),chips=el('div','pf-chips'),add=el('div','pf-add');
+name.value=o.name;name.placeholder=T.option;name.oninput=function(){o.name=name.value;save();};
+[['radio',T.radio],['color',T.color]].forEach(function(t){var x=new Option(t[1],t[0]);x.disabled=t[0]==='color'&&!!colorOpt()&&o.type!=='color';type.add(x);});
+type.value=o.type;type.onchange=function(){o.type=type.value;o.values=[];draw();};
+o.values.forEach(function(v,j){
+var chip=el('span','pf-chip');chip.append(swatch(v.hex),v.label||v.name,button('', '×',function(){o.values.splice(j,1);draw();}));chips.append(chip);});
+var text=el('input','pf-in pf-new'),hex=el('input'),sq=el('input'),sqLabel=el('label','pf-check');
+text.placeholder=T.value;add.append(text);
+hex.type='color';sq.type='checkbox';sq.checked=true;sqLabel.append(sq,T.square);
+function commit(){var t=text.value.trim();if(!t)return;text.value='';
+o.values.push(o.type==='color'?{id:uid('c'),name:t,data:'',hex:sq.checked?hex.value:''}:{id:uid('v'),label:t,off:[]});}
+text.commit=commit;
+text.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();commit();draw();box.querySelectorAll('.pf-new')[i].focus();}};
+if(o.type==='color')add.append(hex,sqLabel);
+add.append(button('btn',T.add,function(){commit();draw();}));
+mid.append(chips,add);
+card.append(name,type,mid,button('btn btn-danger','🗑',function(){opts.splice(i,1);draw();}));
+if(o.type==='radio'&&colors.length&&o.values.length){
+var det=el('details','pf-avail');det.open=!!o.open;det.ontoggle=function(){o.open=det.open;};
+det.append(el('summary','',T.avail));
+o.values.forEach(function(v){
+var row=el('div','pf-availrow');row.append(el('strong','',v.label));
+colors.forEach(function(c){
+var yes=v.off.indexOf(c.id)<0,b=button('pf-toggle'+(yes?'':' pf-off'),'',function(){
+if(yes)v.off.push(c.id);else v.off.splice(v.off.indexOf(c.id),1);draw();});
+b.setAttribute('aria-pressed',String(yes));b.append(swatch(c.hex),c.name);row.append(b);});
+det.append(row);});
+card.append(det);}
+box.append(card);
+});
+save();
 }
-function addSize(){var t=$('v-size').value.trim();if(t)state.values.push({id:'v'+Date.now(),label:t});$('v-size').value='';draw();}
-function addColor(){var t=$('v-color').value.trim();if(t)state.colors.push({id:'c'+Date.now(),name:t,data:'',hex:$('v-square').checked?$('v-hex').value:''});$('v-color').value='';draw();}
-$('v-size-add').onclick=addSize;$('v-color-add').onclick=addColor;
-[['v-size',addSize],['v-color',addColor],['v-name',draw]].forEach(function(p){
-$(p[0]).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();p[1]();}});});
-$('v-name').addEventListener('input',draw);
-$('v-on').addEventListener('change',function(){$('v-section').open=true;draw();});
-$('v-clear-sizes').onclick=function(){state.values=[];$('v-name').value='';draw();};
-$('v-clear-colors').onclick=function(){state.colors=[];draw();};
-json.form.addEventListener('submit',function(){addSize();addColor();});
-$('offer-add').onclick=function(){$('offers').appendChild($('tpl-offer').content.cloneNode(true));};
-$('offers').addEventListener('click',function(e){var b=e.target.closest('[data-offer-remove]');if(b)b.closest('.pf-offer').remove();});
+on.onchange=function(){document.getElementById('v-section').open=true;draw();};
+document.getElementById('v-add').onclick=function(){opts.push({name:'',type:'radio',values:[]});draw();};
+json.form.addEventListener('submit',function(){box.querySelectorAll('.pf-new').forEach(function(i){i.commit();});save();});
+document.getElementById('offer-add').onclick=function(){document.getElementById('offers').appendChild(document.getElementById('tpl-offer').content.cloneNode(true));};
+document.getElementById('offers').addEventListener('click',function(e){var b=e.target.closest('[data-offer-remove]');if(b)b.closest('.pf-offer').remove();});
 draw();
 })();
 </script>`;
@@ -286,7 +337,6 @@ export function productForm(
 		.replaceAll("Upload images", T.upload)
 		.replace("Select one or several photos from your PC or phone · JPG, PNG, WebP", T.hint);
 	const state = initialState(p, rawVariants);
-	state.values ??= [];
 	const currency = esc(settings.currency || "DZD");
 	// oxlint-disable-next-line unicorn/consistent-function-scoping
 	const field = (label: string, control: string) =>
@@ -298,19 +348,19 @@ export function productForm(
 	const images = `<div class="field"><input type="hidden" name="images" data-url data-images-input value="${esc((p.images ?? []).join("\n"))}">
 <div class="image-manager" data-image-manager><div class="image-grid" data-image-grid></div>${upload}</div></div>`;
 
-	const variants = `<div id="v-fields">
-<div class="pf-option">
-${field(T.option, `<input id="v-name" value="${esc(state.optionName)}" placeholder="اختر المقاس الذي يناسبك">`)}
-${field(T.type, `<select disabled><option>${T.radio}</option></select>`)}
-<div class="field"><label>${T.value}</label><div class="pf-chips" id="v-values"></div>
-<div class="pf-add"><input id="v-size" placeholder="${T.sizeEx}"><button type="button" class="btn" id="v-size-add">${T.add}</button></div></div>
-<button type="button" class="btn btn-danger pf-del" id="v-clear-sizes" title="${T.del}" aria-label="${T.del}">🗑</button></div>
-<div class="pf-option">
-${field(T.option, `<input value="${T.colors}" disabled>`)}
-${field(T.type, `<label class="pf-check"><input type="checkbox" id="v-square" checked> ${T.square}</label>`)}
-<div class="field"><label>${T.value}</label><div class="pf-chips" id="v-colors"></div>
-<div class="pf-add"><input id="v-color" placeholder="${T.colorEx}"><input id="v-hex" type="color" value="#000000" aria-label="${T.color}"><button type="button" class="btn" id="v-color-add">${T.add}</button></div></div>
-<button type="button" class="btn btn-danger pf-del" id="v-clear-colors" title="${T.del}" aria-label="${T.del}">🗑</button></div>
+	const variantText = esc(
+		JSON.stringify({
+			option: T.option,
+			radio: T.radio,
+			color: T.color,
+			value: T.value,
+			add: T.add,
+			square: T.square,
+			avail: TEXT_AVAIL[settings.admin_language]?.[1] ?? "Available colors per value",
+		}),
+	);
+	const variants = `<div id="v-fields"><div id="v-options" data-t="${variantText}"></div>
+<button type="button" class="btn" id="v-add">${TEXT_AVAIL[settings.admin_language]?.[0] ?? "+ Add variant"}</button>
 ${field(T.note, `<input name="variant_note" value="${esc(p.variant_note ?? "")}">`)}
 </div>`;
 

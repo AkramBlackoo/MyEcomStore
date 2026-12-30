@@ -6,13 +6,11 @@ import {
 	normalizeColors,
 	normalizeOffers,
 	normalizeProductVariants,
-	isColorAvailable,
 	parseIntSafe,
 	pixelIds,
 	t,
 } from "./lib";
 import type { Row } from "./lib";
-import { tr } from "./i18n";
 
 export interface Order {
 	id: number;
@@ -355,38 +353,24 @@ export async function createOrder(
 		formValue(form, "size") ||
 		formValue(form, "variant")
 	).slice(0, 120);
-	// Variant availability validation (new model)
-	const variantsJson = normalizeProductVariants(product.variants_json);
-	if (variantsJson.values.length && variantsJson.colors.length) {
-		const valueId = variantsJson.values.find((v) => v.label === selectedSize)?.id;
-		if (valueId && picked.length) {
-			for (const idx of picked) {
-				const color = colors[idx];
-				if (!color) {
-					continue;
-				}
-				const colorId = variantsJson.colors[idx]?.id;
-				if (colorId && !isColorAvailable(variantsJson, valueId, colorId)) {
-					return json(
-						{ ok: false, error: tr(settings, "Selected color is not available in this size") },
-						400,
-					);
-				}
-			}
-		}
-		// If dependency on and a value selected, ensure value exists
-		if (selectedSize && variantsJson.colorDependsOnValue) {
-			const exists = variantsJson.values.some((v) => v.label === selectedSize);
-			if (!exists && variantsJson.values.length) {
-				return json({ ok: false, error: tr(settings, "Invalid size") }, 400);
-			}
-		}
+	const vj = normalizeProductVariants(product.variants_json);
+	const extras = vj.extra.map((o, i) =>
+		o.values.find((v) => v.label === formValue(form, `opt_${i}`)),
+	);
+	const chosen = [vj.values.find((v) => v.label === selectedSize), ...extras];
+	const blocked = new Set(chosen.flatMap((v) => (v ? (vj.unavailable[v.id] ?? []) : [])));
+	if (picked.some((i) => blocked.has(vj.colors[i]?.id ?? ""))) {
+		return json({ ok: false, error: "This color is not available for your choice" }, 400);
 	}
 	const variant = [
 		...new Set(
-			[offerLabel, selectedColors, selectedSize, formValue(form, "variant").slice(0, 120)].filter(
-				Boolean,
-			),
+			[
+				offerLabel,
+				selectedColors,
+				selectedSize,
+				...extras.map((v) => v?.label ?? ""),
+				formValue(form, "variant").slice(0, 120),
+			].filter(Boolean),
 		),
 	]
 		.join(" | ")

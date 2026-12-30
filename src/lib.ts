@@ -37,6 +37,8 @@ export type ProductVariants = {
 	optionName: string;
 	values: Array<OptionValue>;
 	colors: Array<Color>;
+	colorName: string;
+	extra: Array<{ name: string; values: Array<OptionValue> }>;
 	colorDependsOnValue: boolean;
 	unavailable: Record<string, Array<string>>;
 };
@@ -313,6 +315,8 @@ export function emptyProductVariants(): ProductVariants {
 		optionName: "Size",
 		values: [],
 		colors: [],
+		colorName: "",
+		extra: [],
 		colorDependsOnValue: false,
 		unavailable: {},
 	};
@@ -320,85 +324,27 @@ export function emptyProductVariants(): ProductVariants {
 
 export function normalizeProductVariants(value: unknown): ProductVariants {
 	const base = emptyProductVariants();
-	if (value === null || value === undefined || value === "") {
-		return base;
-	}
-	let raw: unknown = value;
-	if (typeof value === "string") {
-		try {
-			raw = JSON.parse(value);
-		} catch {
+	try {
+		const raw: unknown = typeof value === "string" ? JSON.parse(value) : value;
+		if (typeof raw !== "object" || raw === null) {
 			return base;
 		}
-	}
-	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		const o = raw as Partial<ProductVariants> & { enabled?: boolean };
+		if (o.enabled === false) {
+			return base;
+		}
+		return {
+			optionName: o.optionName || "Size",
+			values: o.values ?? [],
+			colors: o.colors ?? [],
+			colorName: o.colorName ?? "",
+			extra: o.extra ?? [],
+			colorDependsOnValue: Boolean(o.colorDependsOnValue),
+			unavailable: o.unavailable ?? {},
+		};
+	} catch {
 		return base;
 	}
-	// oxlint-disable-next-line quality/no-unsafe-dictionary-type, typescript/no-unsafe-type-assertion
-	const obj = raw as Record<string, unknown>;
-	const out: ProductVariants = {
-		optionName:
-			typeof obj.optionName === "string" && obj.optionName.trim() ? obj.optionName.trim() : "Size",
-		values: [],
-		colors: [],
-		colorDependsOnValue:
-			obj.colorDependsOnValue === true ||
-			obj.colorDependsOnValue === "1" ||
-			obj.colorDependsOnValue === 1,
-		unavailable: {},
-	};
-	if (Array.isArray(obj.values)) {
-		const seen = new Set<string>();
-		for (const item of obj.values) {
-			if (!isJsonRecord(item)) {
-				continue;
-			}
-			const idRaw = item.id;
-			const id = typeof idRaw === "string" && idRaw.trim() ? idRaw.trim() : `v${out.values.length}`;
-			if (seen.has(id)) {
-				continue;
-			}
-			seen.add(id);
-			const label = str(item.label).trim().slice(0, 80);
-			if (!label) {
-				continue;
-			}
-			out.values.push({ id, label });
-		}
-	}
-	if (Array.isArray(obj.colors)) {
-		const seen = new Set<string>();
-		for (const item of obj.colors) {
-			if (!isJsonRecord(item)) {
-				continue;
-			}
-			const idRaw = item.id;
-			const id = typeof idRaw === "string" && idRaw.trim() ? idRaw.trim() : `c${out.colors.length}`;
-			if (seen.has(id)) {
-				continue;
-			}
-			seen.add(id);
-			const name = (str(item.name) || str(item.label)).trim().slice(0, 80);
-			if (!name) {
-				continue;
-			}
-			const rawHex = str(item.hex).trim();
-			const hex = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex : "#000000";
-			out.colors.push({ id, name, hex });
-		}
-	}
-	if (obj.unavailable && typeof obj.unavailable === "object" && !Array.isArray(obj.unavailable)) {
-		// oxlint-disable-next-line quality/no-unsafe-dictionary-type, typescript/no-unsafe-type-assertion
-		const unav = obj.unavailable as Record<string, unknown>;
-		for (const [key, val] of Object.entries(unav)) {
-			if (Array.isArray(val)) {
-				out.unavailable[key] = val
-					.filter((x): x is string => typeof x === "string")
-					.filter(Boolean);
-			}
-		}
-	}
-	return out;
 }
 
 export type AvailabilityRule = (p: ProductVariants, valueId: string, colorId: string) => boolean;
